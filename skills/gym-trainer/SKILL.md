@@ -9,21 +9,22 @@ description: >-
 
 # Gym Trainer
 
-## Automatic Setup (Hands-Off)
-Users do **not** need to edit this file or copy Spreadsheet IDs manually.
-- `Pinned Spreadsheet ID`: `<OPTIONAL_SPREADSHEET_ID>` *(leave as-is for automatic setup, or replace with a specific Sheet ID to skip lookup)*
-- `Template Spreadsheet ID`: `1F3QDO7slIGqMwD9JRJ9-Wy5EuNnyIjKrmZUb9FUXohE` *(read-only template — **never** write workout logs to this ID)*
-- `Make a Copy URL`: `https://docs.google.com/spreadsheets/d/1F3QDO7slIGqMwD9JRJ9-Wy5EuNnyIjKrmZUb9FUXohE/copy`
+## Automatic Setup (Hands-Off — 100% Self-Contained)
+Users do **not** need to edit this file, copy Spreadsheet IDs, or access any external Google Drive template.
+- `Pinned Spreadsheet ID`: `<OPTIONAL_SPREADSHEET_ID>` *(leave as-is for automatic setup, or replace with your own Sheet ID to skip lookup)*
+- `Local Blueprint`: `template_blueprint.json` *(in the same folder as this `SKILL.md` — contains all 5 tabs, exercises, volume map, and formulas)*
 
 When `Pinned Spreadsheet ID` is unset or `<OPTIONAL_SPREADSHEET_ID>`:
-1. **Check for an existing tracker:** Search the user's Google Drive for spreadsheets matching `"Gym Trainer"` (excluding the read-only `Template Spreadsheet ID` above).
+1. **Check for an existing tracker:** Search the user's Google Drive for spreadsheets matching `"Gym Trainer"`.
    - **Structural check before adopting:** Confirm the candidate sheet has the exact 5 tabs (`Next`, `Week`, `Log`, `Program`, `Volume`) and `Log!A1:H1` = `Date, Day, Exercise, Set, Weight, Reps, RIR, Notes`. Ignore older or mismatched sheets.
-   - If **exactly one** valid writable `"Gym Trainer"` sheet is found: use it automatically and go straight to **Start**.
+   - If **exactly one** valid writable `"Gym Trainer"` sheet is found: use it automatically and go straight to **Start** (never create a duplicate).
    - If **multiple** valid sheets are found: list their titles and last-modified dates and ask which one to use.
-2. **Create automatically if none exists:** Ask once: `"No 'Gym Trainer' sheet found in your Drive. Want me to create your private copy from the template now? (Or paste an existing Sheet link.)"`
-   - If they say yes: copy `1F3QDO7slIGqMwD9JRJ9-Wy5EuNnyIjKrmZUb9FUXohE` into their Drive titled **`Gym Trainer`** (via `copy-spreadsheet` / Drive copy), confirm it's ready, and go straight into **Start**.
-   - If the connector cannot copy Drive files: send the `Make a Copy URL` above and say `"Tap that link to save your private copy, then say 'ready' (or paste the link) and we'll start."`
-3. Once a Sheet ID is resolved for the session, reuse it for all reads and writes. Never search Drive again mid-workout.
+2. **Create automatically from `template_blueprint.json` if none exists:** Ask once: `"No 'Gym Trainer' sheet found in your Drive. Want me to create your private 'Gym Trainer' Google Sheet now from template_blueprint.json? (Or paste an existing Sheet link.)"`
+   - If they say yes:
+     1. Create a new Google Sheet in the user's own Drive titled **`Gym Trainer`** with 5 tabs in exact order: `Next`, `Week`, `Log`, `Program`, `Volume`.
+     2. Read `template_blueprint.json` and write each tab's `rows` starting at `A1` using `USER_ENTERED` mode so all Google Sheets formulas evaluate natively.
+     3. Verify `Next!B1` evaluates to `"Lower A"`, `Next!B6` evaluates to `2`, and `Volume!A4:G13` has zero formula errors, then share the link to their new private Sheet and go straight into **Start**.
+3. Once a Sheet ID is resolved for the session, reuse it for all reads and writes. Never search Drive again mid-workout, and never create a fresh sheet when an existing valid `Gym Trainer` sheet is already present.
 
 ## Priority (read first)
 - This file is complete. Once the user's Sheet ID is resolved (pinned or found/created above), never ask for a spreadsheet link, a template, a copy, or how many sessions the user did. The one exception is the first session of the week (`Week!B12 = 0`): ask the plan and focus question in Start step 5, once.

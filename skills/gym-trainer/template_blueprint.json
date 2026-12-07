@@ -1,0 +1,1952 @@
+{
+  "version": 2,
+  "title": "Gym Trainer",
+  "description": "Self-contained 5-tab Google Sheets blueprint for the Gym Trainer skill (Lyle McDonald-style Upper/Lower & Full Body tracker with double progression, break reductions, and automatic 7th-week deloads). Zero external spreadsheet dependencies.",
+  "tab_order": [
+    "Next",
+    "Week",
+    "Log",
+    "Program",
+    "Volume"
+  ],
+  "setup_notes": [
+    "Create a new Google Sheet titled \"Gym Trainer\" with tabs in exact order: Next, Week, Log, Program, Volume.",
+    "Write each tab starting at A1 using USER_ENTERED mode so formulas evaluate natively.",
+    "After writing all 5 tabs, verify Next!B1 evaluates to \"Lower A\", Next!B6 evaluates to 2, and Volume!A4:G13 has zero errors."
+  ],
+  "tabs": {
+    "Next": {
+      "start_cell": "A1",
+      "rows": [
+        [
+          "Next day",
+          "=Week!B20"
+        ],
+        [
+          "Last workout",
+          "=IF(COUNT(Log!A2:A)=0,\"\",MAX(Log!A2:A))"
+        ],
+        [
+          "Days since last workout",
+          "=IF(B2=\"\",\"\",TODAY()-B2)"
+        ],
+        [
+          "Weight factor (break)",
+          "=IF(B3=\"\",1,IF(B3>=28,0.8,IF(B3>=14,0.9,1)))"
+        ],
+        [
+          "Deload week",
+          "=IF(COUNT(Log!A2:A)=0,\"NO\",IF(MOD(B8,7)=0,\"YES\",\"NO\"))"
+        ],
+        [
+          "Save to Log row",
+          "=IFERROR(MAX(FILTER(ROW(Log!A2:A20000),LEN(Log!A2:A20000&Log!B2:B20000&Log!C2:C20000&Log!D2:D20000&Log!E2:E20000&Log!F2:F20000&Log!G2:G20000&Log!H2:H20000)>0)),1)+1"
+        ],
+        [
+          "Today",
+          "=TEXT(TODAY(),\"yyyy-mm-dd\")"
+        ],
+        [
+          "Program week",
+          "=IF(COUNT(Log!A2:A)=0,1,INT((TODAY()-MIN(Log!A2:A))/7)+1)"
+        ],
+        [],
+        [
+          "Order",
+          "Exercise",
+          "Sets",
+          "Rep min",
+          "Rep max",
+          "Weight jump",
+          "Rest",
+          "Setup cue",
+          "Last date",
+          "Last weight",
+          "Last reps",
+          "Status",
+          "Target weight",
+          "Sets today"
+        ],
+        [
+          "=IFERROR(LET(d,Program!A2:A200,k,ARRAYFORMULA(IF(d=\"\",0,IF(Week!$B$19,IF((d=\"Focus: \"&Week!$B$5)+(d=\"Focus: \"&Week!$B$6)>0,1,0),IF(d=$B$1,1,IF(COUNTIF(Week!$B$28:$K$28,d)>0,2,IF((d=\"Optional\")*(LEFT($B$1,5)=\"Lower\"),3,0)))))),CHOOSECOLS(SORT(FILTER({Program!B2:I200,k,ROW(d)},k>0),9,TRUE,10,TRUE),1,2,3,4,5,6,7,8)),\"\")",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "=LET(la,Log!$A$2:$A$20000,lc,Log!$C$2:$C$20000,ok,ARRAYFORMULA(NOT(REGEXMATCH(Log!$H$2:$H$20000&\"\",\"\\[SWAP\"))),MAP(B11:B30,LAMBDA(ex,IF(ex=\"\",\"\",IFERROR(1/(1/MAX(FILTER(la,lc=ex,ok))),\"\")))))",
+          "=LET(la,Log!$A$2:$A$20000,lc,Log!$C$2:$C$20000,le,Log!$E$2:$E$20000,ok,ARRAYFORMULA(NOT(REGEXMATCH(Log!$H$2:$H$20000&\"\",\"\\[SWAP\"))),MAP(B11:B30,I11:I30,LAMBDA(ex,d,IF(d=\"\",\"\",MAX(FILTER(le,lc=ex,la=d,ok))))))",
+          "=LET(la,Log!$A$2:$A$20000,lc,Log!$C$2:$C$20000,lf,Log!$F$2:$F$20000,ok,ARRAYFORMULA(NOT(REGEXMATCH(Log!$H$2:$H$20000&\"\",\"\\[SWAP\"))),MAP(B11:B30,I11:I30,LAMBDA(ex,d,IF(d=\"\",\"\",TEXTJOIN(\",\",TRUE,FILTER(lf,lc=ex,la=d,ok))))))",
+          "=MAP(B11:B30,I11:I30,J11:J30,E11:E30,LAMBDA(ex,d,w,rmin,IF(ex=\"\",\"\",IF(d=\"\",\"FIRST TIME: ask weight\",IF($B$4<1,\"BREAK: lighter\",IF($B$3>=8,\"HOLD (gap)\",ARRAYFORMULA(LET(nt,Log!$H$2:$H$20000&\"\",m,(Log!$C$2:$C$20000=ex)*(Log!$A$2:$A$20000=d)*NOT(REGEXMATCH(nt,\"\\[SWAP\")),rx,IFERROR(MAX(FILTER(VALUE(REGEXEXTRACT(nt,\"RXSETS:(\\d+)\")),m,REGEXMATCH(nt,\"RXSETS:\\d+\"))),0),hit,IFERROR(FILTER(Log!$D$2:$D$20000,m,Log!$E$2:$E$20000=w,Log!$F$2:$F$20000>=rmin),\"\"),nh,IF(INDEX(hit,1,1)=\"\",0,ROWS(hit)),dq,SUMPRODUCT(m*REGEXMATCH(nt,\"(?i)\\[EXPRESS|\\[DELOAD|pain:\")),ok,IF(rx>0,IF(nh=0,FALSE,COUNTUNIQUE(hit)>=rx),nh>=SUMPRODUCT(m)),IF(AND(ok,dq=0),\"UP\",\"HOLD: +1 rep\")))))))))",
+          "=MAP(B11:B30,I11:I30,J11:J30,F11:F30,L11:L30,LAMBDA(ex,d,w,jump,st,IF(OR(ex=\"\",d=\"\"),\"\",IF(st=\"UP\",w+jump,IF($B$4<1,MROUND(w*$B$4,5),w)))))",
+          "=MAP(A11:A30,B11:B30,C11:C30,LAMBDA(ord,ex,s,IF(ex=\"\",\"\",LET(base,IF(OR(ord=\"opt\",ord=\"add\"),s,IFERROR(MIN(5,s+IF(SUMPRODUCT((INDEX(Volume!$B$17:$K$80,MATCH(ex,Volume!$A$17:$A$80,0),0)=1)*(Week!$B$27:$K$27=TRUE))>0,1,0)),s)),IF($B$5=\"YES\",ROUNDUP(base/2),base)))))"
+        ]
+      ]
+    },
+    "Week": {
+      "start_cell": "A1",
+      "rows": [
+        [
+          "Week plan",
+          "4-day (Lower/Upper)",
+          "Pick one: 4-day (Lower/Upper), Full Body 2-day, Full Body 3-day, Upper/Lower/Upper 3-day, Lower/Upper/Lower 3-day"
+        ],
+        [
+          "Weekly focus 1",
+          "",
+          "Up to 3 muscles. Blank = the program's built-in focus (glutes, side delts, rear delts, biceps)"
+        ],
+        [
+          "Weekly focus 2"
+        ],
+        [
+          "Weekly focus 3"
+        ],
+        [
+          "Focus-only day: muscle 1",
+          "",
+          "Only used when the date below is today"
+        ],
+        [
+          "Focus-only day: muscle 2"
+        ],
+        [
+          "Focus-only day date"
+        ],
+        [
+          "Day override (today only)",
+          "",
+          "Any Program day name; only used when the date below is today"
+        ],
+        [
+          "Day override date"
+        ],
+        [],
+        [
+          "Week starts (Mon)",
+          "=TODAY()-WEEKDAY(TODAY(),3)"
+        ],
+        [
+          "Sessions done this week",
+          "=IFERROR(ARRAYFORMULA(LET(a,Log!A2:A,b,Log!B2:B,h,Log!H2:H&\"\",m,(a>=B11)*(a<>\"\")*(b<>\"Optional\")*(b<>\"Focus day\"),sid,IFERROR(REGEXEXTRACT(h,\"SESSION:([^\\]]+)\"),\"\"),ROWS(UNIQUE(FILTER(IF(sid<>\"\",sid,TEXT(a,\"yyyy-mm-dd\")),m))))),0)"
+        ],
+        [
+          "Session sequence",
+          "=SWITCH(B1,\"4-day (Lower/Upper)\",\"L,U,L,U\",\"Full Body 2-day\",\"F,F\",\"Full Body 3-day\",\"F,F,F\",\"Upper/Lower/Upper 3-day\",\"U,L,U\",\"Lower/Upper/Lower 3-day\",\"L,U,L\",\"L,U,L,U\")"
+        ],
+        [
+          "Next session type",
+          "=INDEX(SPLIT(B13,\",\"),1,MOD(B12,COUNTA(SPLIT(B13,\",\")))+1)"
+        ],
+        [
+          "Last Lower day",
+          "=IFERROR(INDEX(FILTER(Log!B2:B,LEFT(Log!B2:B,5)=\"Lower\"),COUNTIF(Log!B2:B,\"Lower*\")),\"\")"
+        ],
+        [
+          "Last Upper day",
+          "=IFERROR(INDEX(FILTER(Log!B2:B,LEFT(Log!B2:B,5)=\"Upper\"),COUNTIF(Log!B2:B,\"Upper*\")),\"\")"
+        ],
+        [
+          "Last Full Body day",
+          "=IFERROR(INDEX(FILTER(Log!B2:B,LEFT(Log!B2:B,9)=\"Full Body\"),COUNTIF(Log!B2:B,\"Full Body*\")),\"\")"
+        ],
+        [
+          "Planned next day",
+          "=SWITCH(B14,\"L\",IF(B15=\"Lower A\",\"Lower B\",\"Lower A\"),\"U\",IF(B16=\"Upper A\",\"Upper B\",\"Upper A\"),\"F\",IF(B1=\"Full Body 3-day\",SWITCH(B17,\"Full Body A\",\"Full Body B\",\"Full Body B\",\"Full Body C\",\"Full Body A\"),IF(B17=\"Full Body A\",\"Full Body B\",\"Full Body A\")))"
+        ],
+        [
+          "Focus-only day today?",
+          "=AND(B7=TODAY(),OR(B5<>\"\",B6<>\"\"))"
+        ],
+        [
+          "Today's day",
+          "=IF(B19,\"Focus day\",IF(AND(B8<>\"\",B9=TODAY()),B8,B18))"
+        ],
+        [],
+        [
+          "Per-muscle helper (calculated, don't edit)"
+        ],
+        [
+          "Muscle",
+          "Glutes",
+          "Quads",
+          "Hamstrings",
+          "Chest",
+          "Lats",
+          "Rear delts + rhomboids",
+          "Side delts",
+          "Front delts",
+          "Biceps",
+          "Triceps"
+        ],
+        [
+          "Focus this week",
+          "=BYCOL(B23:K23,LAMBDA(m,IF(COUNTA($B$2:$B$4)=0,OR(m=\"Glutes\",m=\"Side delts\",m=\"Rear delts + rhomboids\",m=\"Biceps\"),COUNTIF($B$2:$B$4,m)>0)))"
+        ],
+        [
+          "Direct sets today (base)",
+          "=BYCOL(B23:K23,LAMBDA(m,ARRAYFORMULA(SUMPRODUCT((Program!$A$2:$A$200=$B$20)*IFERROR(Program!$D$2:$D$200*1,0)*(IFERROR(VLOOKUP(Program!$C$2:$C$200,Volume!$A$17:$K$80,MATCH(m,Volume!$B$16:$K$16,0)+1,FALSE),0)=1)))))"
+        ],
+        [
+          "Planned this week (base)",
+          "=BYCOL(B23:K23,LAMBDA(m,IFERROR(INDEX(Volume!$D$4:$D$13,MATCH(m,Volume!$A$4:$A$13,0)),0)))"
+        ],
+        [
+          "Extra set today",
+          "=MAP(B23:K23,B25:K25,LAMBDA(m,s,AND(NOT($B$19),COUNTIF($B$2:$B$4,m)>0,s>0,s<10)))"
+        ],
+        [
+          "Add-on today",
+          "=MAP(B23:K23,B25:K25,B26:K26,LAMBDA(m,s,p,IF(AND(NOT($B$19),COUNTIF($B$2:$B$4,m)>0,s=0,p<10),\"Add-on: \"&m,\"\")))"
+        ],
+        [],
+        [
+          "Plan weights: times each day counts per week (drives planned volume)"
+        ],
+        [
+          "Day",
+          "4-day (Lower/Upper)",
+          "Full Body 2-day",
+          "Full Body 3-day",
+          "Upper/Lower/Upper 3-day",
+          "Lower/Upper/Lower 3-day"
+        ],
+        [
+          "Lower A",
+          1,
+          0,
+          0,
+          0.5,
+          1
+        ],
+        [
+          "Upper A",
+          1,
+          0,
+          0,
+          1,
+          0.5
+        ],
+        [
+          "Lower B",
+          1,
+          0,
+          0,
+          0.5,
+          1
+        ],
+        [
+          "Upper B",
+          1,
+          0,
+          0,
+          1,
+          0.5
+        ],
+        [
+          "Full Body A",
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          "Full Body B",
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          "Full Body C",
+          0,
+          0,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "Log": {
+      "start_cell": "A1",
+      "rows": [
+        [
+          "Date",
+          "Day",
+          "Exercise",
+          "Set",
+          "Weight",
+          "Reps",
+          "RIR",
+          "Notes"
+        ]
+      ]
+    },
+    "Program": {
+      "start_cell": "A1",
+      "rows": [
+        [
+          "Day",
+          "Order",
+          "Exercise",
+          "Sets",
+          "Rep min",
+          "Rep max",
+          "Weight jump",
+          "Rest",
+          "Setup cue"
+        ],
+        [
+          "Lower A",
+          1,
+          "Barbell hip thrust (paused)",
+          3,
+          6,
+          10,
+          10,
+          "2-3 min",
+          "1 s pause at top. Barbell + flat bench (or hip thrust machine). Pad on the bar, upper back on bench edge, feet flat, shins vertical at the top"
+        ],
+        [
+          "Lower A",
+          2,
+          "Romanian deadlift",
+          3,
+          8,
+          10,
+          10,
+          "2-3 min",
+          "Barbell from a rack at hip height (or dumbbells). Soft knees, push hips back, bar close to legs, stop when hamstrings are stretched"
+        ],
+        [
+          "Lower A",
+          3,
+          "Single-leg leg press (feet high)",
+          2,
+          10,
+          15,
+          10,
+          "90 s",
+          "Per leg. Log one row per set; reps = weaker leg. Leg press machine. One foot high and centered on the platform, lower to full depth, drive through the heel"
+        ],
+        [
+          "Lower A",
+          4,
+          "Machine hip abduction",
+          2,
+          15,
+          25,
+          5,
+          "60 s",
+          "Hip abduction machine (pads on outside of knees). Lean torso forward, pause 1 s at the widest point"
+        ],
+        [
+          "Lower A",
+          "5a",
+          "DB lateral raise",
+          4,
+          12,
+          20,
+          5,
+          "superset",
+          "Superset with incline DB curl (5b). Dumbbell rack. Slight forward lean, lead with elbows, stop at shoulder height, no shrug"
+        ],
+        [
+          "Lower A",
+          "5b",
+          "Incline DB curl",
+          2,
+          10,
+          15,
+          5,
+          "60 s after pair",
+          "Dumbbells + adjustable bench at ~45-60 deg. Arms hang straight down behind torso, full stretch at the bottom"
+        ],
+        [
+          "Upper A",
+          1,
+          "Chest-supported row (wide)",
+          3,
+          8,
+          12,
+          5,
+          "2 min",
+          "Chest-supported T-bar or incline-bench DB row. Wide grip, elbows out 45-60 deg, squeeze shoulder blades"
+        ],
+        [
+          "Upper A",
+          2,
+          "Lat pulldown",
+          2,
+          8,
+          12,
+          5,
+          "90 s",
+          "Lat pulldown station. Shoulder-width grip, pull to upper chest, control up"
+        ],
+        [
+          "Upper A",
+          3,
+          "Incline DB press",
+          3,
+          6,
+          10,
+          5,
+          "2 min",
+          "Dumbbells + bench at ~30 deg. Weight = one dumbbell"
+        ],
+        [
+          "Upper A",
+          "4a",
+          "Cable lateral raise",
+          5,
+          12,
+          20,
+          5,
+          "superset",
+          "Cable stack, handle at lowest setting, cable running behind your body. Superset with 4b"
+        ],
+        [
+          "Upper A",
+          "4b",
+          "Reverse pec deck",
+          3,
+          12,
+          20,
+          5,
+          "60 s after pair",
+          "Pec deck machine facing the pad, handles set to the back. Arms nearly straight, sweep back"
+        ],
+        [
+          "Upper A",
+          "5a",
+          "EZ-bar curl",
+          3,
+          8,
+          12,
+          5,
+          "superset",
+          "EZ curl bar. Elbows pinned at your sides. Superset with 5b"
+        ],
+        [
+          "Upper A",
+          "5b",
+          "Hammer curl",
+          2,
+          10,
+          15,
+          5,
+          "60 s after pair",
+          "Dumbbells, neutral (thumbs-up) grip"
+        ],
+        [
+          "Lower B",
+          1,
+          "Leg press (feet high & wide)",
+          3,
+          8,
+          12,
+          20,
+          "2 min",
+          "Leg press machine. Feet high and wide on the platform, lower as deep as hips allow without the lower back rounding"
+        ],
+        [
+          "Lower B",
+          2,
+          "B-stance hip thrust",
+          3,
+          10,
+          15,
+          10,
+          "90 s",
+          "Per leg. Log one row per set; reps = weaker leg. Barbell or dumbbell + bench. Working foot flat, other heel lightly on the floor ahead of it. Do all reps one side, then the other"
+        ],
+        [
+          "Lower B",
+          3,
+          "45-degree back extension",
+          2,
+          12,
+          20,
+          5,
+          "90 s",
+          "Weight 0 = bodyweight. 45-degree hyperextension bench. Pad below hip crease, round the upper back, drive with glutes. Hold a plate for load"
+        ],
+        [
+          "Lower B",
+          4,
+          "Seated leg curl",
+          2,
+          10,
+          15,
+          5,
+          "90 s",
+          "Seated leg curl machine. Lean torso forward slightly for more hamstring stretch"
+        ],
+        [
+          "Lower B",
+          5,
+          "Kickback machine",
+          2,
+          10,
+          15,
+          5,
+          "60 s",
+          "Per leg. Log one row per set; reps = weaker leg. Glute kickback machine (or pendulum / cable kickback). Squeeze at full hip extension, don't arch the low back"
+        ],
+        [
+          "Lower B",
+          "6a",
+          "Machine lateral raise",
+          4,
+          12,
+          20,
+          5,
+          "superset",
+          "Lateral raise machine (or a single cable/DB lean-away raise). Superset with 6b and 6c"
+        ],
+        [
+          "Lower B",
+          "6b",
+          "Reverse pec deck (Lower B)",
+          3,
+          15,
+          25,
+          5,
+          "superset",
+          "Pec deck machine facing the pad (or a band for pull-aparts)"
+        ],
+        [
+          "Lower B",
+          "6c",
+          "Cable curl",
+          2,
+          10,
+          15,
+          5,
+          "60 s after trio",
+          "Cable stack with straight bar or EZ attachment at the lowest setting"
+        ],
+        [
+          "Upper B",
+          1,
+          "Machine high row (wide)",
+          3,
+          8,
+          12,
+          5,
+          "2 min",
+          "High row machine (or seated cable row with a wide bar). Pull to upper chest, elbows flared"
+        ],
+        [
+          "Upper B",
+          2,
+          "Neutral-grip pulldown",
+          2,
+          6,
+          10,
+          5,
+          "2 min",
+          "Or pull-up (weight = added load). Pulldown station with the neutral (parallel) grip handle, or pull-up bar"
+        ],
+        [
+          "Upper B",
+          3,
+          "Machine chest press",
+          2,
+          8,
+          12,
+          5,
+          "90 s",
+          "Chest press machine. Handles at mid-chest height"
+        ],
+        [
+          "Upper B",
+          "4a",
+          "Seated DB lateral raise",
+          5,
+          12,
+          20,
+          5,
+          "superset",
+          "Dumbbells + bench, seated upright. Superset with 4b"
+        ],
+        [
+          "Upper B",
+          "4b",
+          "Face pull",
+          3,
+          12,
+          20,
+          5,
+          "60 s after pair",
+          "External rotation. Cable stack with rope at forehead height. Pull to the forehead, thumbs back, elbows high"
+        ],
+        [
+          "Upper B",
+          "5a",
+          "Preacher curl",
+          4,
+          8,
+          12,
+          5,
+          "superset",
+          "Preacher bench with EZ bar or dumbbell (or preacher curl machine). Superset with 5b"
+        ],
+        [
+          "Upper B",
+          "5b",
+          "Cable rear-delt fly",
+          3,
+          15,
+          20,
+          5,
+          "60 s after pair",
+          "Two cable stacks at shoulder height, no handles (grab the cable ends), cross-body"
+        ],
+        [
+          "Upper B",
+          6,
+          "Overhead cable triceps extension",
+          2,
+          10,
+          15,
+          5,
+          "60 s",
+          "Cable stack with rope, face away, arms overhead, full stretch behind the head"
+        ],
+        [
+          "Optional",
+          "opt",
+          "Calf raise",
+          3,
+          10,
+          15,
+          10,
+          "60 s",
+          "Optional, lower days only. Standing or seated calf raise machine, or leg press toes on the edge"
+        ],
+        [
+          "Optional",
+          "opt",
+          "Abs (cable crunch)",
+          3,
+          10,
+          15,
+          5,
+          "60 s",
+          "Optional, lower days only. Cable stack with rope, kneeling crunch"
+        ],
+        [
+          "Full Body A",
+          1,
+          "Barbell hip thrust (paused)",
+          3,
+          6,
+          10,
+          10,
+          "2-3 min",
+          "1 s pause at top. Upper back on bench edge, shins vertical at the top"
+        ],
+        [
+          "Full Body A",
+          2,
+          "Chest-supported row (wide)",
+          3,
+          8,
+          12,
+          5,
+          "2 min",
+          "Wide grip, elbows out 45-60 deg, squeeze shoulder blades"
+        ],
+        [
+          "Full Body A",
+          3,
+          "Romanian deadlift",
+          2,
+          8,
+          10,
+          10,
+          "2-3 min",
+          "Soft knees, hips back, bar close to legs, stop at the hamstring stretch"
+        ],
+        [
+          "Full Body A",
+          4,
+          "Incline DB press",
+          2,
+          6,
+          10,
+          5,
+          "2 min",
+          "Bench ~30 deg. Weight = one dumbbell"
+        ],
+        [
+          "Full Body A",
+          "5a",
+          "DB lateral raise",
+          3,
+          12,
+          20,
+          5,
+          "superset",
+          "Set 1 solo, sets 2-3 with 5b. Lead with elbows, no shrug"
+        ],
+        [
+          "Full Body A",
+          "5b",
+          "Reverse pec deck",
+          2,
+          12,
+          20,
+          5,
+          "60 s after pair",
+          "Arms nearly straight, sweep back"
+        ],
+        [
+          "Full Body A",
+          6,
+          "Incline DB curl",
+          2,
+          10,
+          15,
+          5,
+          "60 s",
+          "Bench 45-60 deg, full stretch at the bottom"
+        ],
+        [
+          "Full Body B",
+          1,
+          "Leg press (feet high & wide)",
+          3,
+          8,
+          12,
+          20,
+          "2 min",
+          "Feet high and wide, as deep as hips allow without the low back rounding"
+        ],
+        [
+          "Full Body B",
+          2,
+          "Machine high row (wide)",
+          3,
+          8,
+          12,
+          5,
+          "2 min",
+          "Pull to upper chest, elbows flared"
+        ],
+        [
+          "Full Body B",
+          3,
+          "B-stance hip thrust",
+          2,
+          10,
+          15,
+          10,
+          "90 s",
+          "Per leg. Log one row per set; reps = weaker leg"
+        ],
+        [
+          "Full Body B",
+          4,
+          "Neutral-grip pulldown",
+          2,
+          6,
+          10,
+          5,
+          "2 min",
+          "Neutral handle, or pull-up (weight = added load)"
+        ],
+        [
+          "Full Body B",
+          5,
+          "Seated leg curl",
+          2,
+          10,
+          15,
+          5,
+          "90 s",
+          "Lean torso forward slightly"
+        ],
+        [
+          "Full Body B",
+          "6a",
+          "Seated DB lateral raise",
+          3,
+          12,
+          20,
+          5,
+          "superset",
+          "Set 1 solo, sets 2-3 with 6b"
+        ],
+        [
+          "Full Body B",
+          "6b",
+          "Face pull",
+          2,
+          12,
+          20,
+          5,
+          "60 s after pair",
+          "Rope to forehead, thumbs back, elbows high"
+        ],
+        [
+          "Full Body B",
+          7,
+          "Preacher curl",
+          2,
+          8,
+          12,
+          5,
+          "60 s",
+          "EZ bar or dumbbell on the preacher bench"
+        ],
+        [
+          "Full Body C",
+          1,
+          "Single-leg leg press (feet high)",
+          2,
+          10,
+          15,
+          10,
+          "90 s",
+          "Per leg. Log one row per set; reps = weaker leg. Drive through the heel"
+        ],
+        [
+          "Full Body C",
+          2,
+          "Lat pulldown",
+          2,
+          8,
+          12,
+          5,
+          "90 s",
+          "Shoulder-width grip, pull to upper chest"
+        ],
+        [
+          "Full Body C",
+          3,
+          "45-degree back extension",
+          2,
+          12,
+          20,
+          5,
+          "90 s",
+          "Round upper back, drive with glutes. Weight 0 = bodyweight"
+        ],
+        [
+          "Full Body C",
+          4,
+          "Machine chest press",
+          2,
+          8,
+          12,
+          5,
+          "90 s",
+          "Handles at mid-chest height"
+        ],
+        [
+          "Full Body C",
+          "5a",
+          "Cable lateral raise",
+          3,
+          12,
+          20,
+          5,
+          "superset",
+          "Cable behind body. Set 1 solo, sets 2-3 with 5b"
+        ],
+        [
+          "Full Body C",
+          "5b",
+          "Cable rear-delt fly",
+          2,
+          15,
+          20,
+          5,
+          "60 s after pair",
+          "Cross-body at shoulder height"
+        ],
+        [
+          "Full Body C",
+          6,
+          "EZ-bar curl",
+          2,
+          8,
+          12,
+          5,
+          "60 s",
+          "Elbows pinned at your sides"
+        ],
+        [
+          "Full Body C",
+          7,
+          "Overhead cable triceps extension",
+          2,
+          10,
+          15,
+          5,
+          "60 s",
+          "Rope, face away, full stretch behind the head"
+        ],
+        [
+          "Focus: Glutes",
+          "F1",
+          "Barbell hip thrust (paused)",
+          3,
+          6,
+          10,
+          10,
+          "2-3 min",
+          "1 s pause at top. Upper back on bench edge"
+        ],
+        [
+          "Focus: Glutes",
+          "F2",
+          "B-stance hip thrust",
+          3,
+          10,
+          15,
+          10,
+          "90 s",
+          "Per leg. Reps = weaker leg"
+        ],
+        [
+          "Focus: Glutes",
+          "F3",
+          "Machine hip abduction",
+          3,
+          15,
+          25,
+          5,
+          "60 s",
+          "Lean forward, pause 1 s at the widest point"
+        ],
+        [
+          "Focus: Quads",
+          "F1",
+          "Leg press (feet mid)",
+          3,
+          8,
+          12,
+          20,
+          "2 min",
+          "Feet shoulder-width mid-platform, knees over toes, deep without the low back rounding"
+        ],
+        [
+          "Focus: Quads",
+          "F2",
+          "Leg extension",
+          3,
+          12,
+          20,
+          5,
+          "90 s",
+          "Knee at the pivot, 1 s squeeze at the top"
+        ],
+        [
+          "Focus: Quads",
+          "F3",
+          "Single-leg leg press (feet high)",
+          2,
+          10,
+          15,
+          10,
+          "90 s",
+          "Per leg. Reps = weaker leg"
+        ],
+        [
+          "Focus: Hamstrings",
+          "F1",
+          "Romanian deadlift",
+          3,
+          8,
+          10,
+          10,
+          "2-3 min",
+          "Soft knees, hips back, stop at the hamstring stretch"
+        ],
+        [
+          "Focus: Hamstrings",
+          "F2",
+          "Seated leg curl",
+          3,
+          10,
+          15,
+          5,
+          "90 s",
+          "Lean torso forward slightly"
+        ],
+        [
+          "Focus: Hamstrings",
+          "F3",
+          "45-degree back extension",
+          2,
+          12,
+          20,
+          5,
+          "90 s",
+          "Weight 0 = bodyweight"
+        ],
+        [
+          "Focus: Chest",
+          "F1",
+          "Incline DB press",
+          3,
+          6,
+          10,
+          5,
+          "2 min",
+          "Bench ~30 deg. Weight = one dumbbell"
+        ],
+        [
+          "Focus: Chest",
+          "F2",
+          "Machine chest press",
+          3,
+          8,
+          12,
+          5,
+          "90 s",
+          "Handles at mid-chest height"
+        ],
+        [
+          "Focus: Chest",
+          "F3",
+          "Cable fly",
+          3,
+          12,
+          20,
+          5,
+          "60 s",
+          "Cables at shoulder height, slight elbow bend"
+        ],
+        [
+          "Focus: Lats",
+          "F1",
+          "Lat pulldown",
+          3,
+          8,
+          12,
+          5,
+          "90 s",
+          "Shoulder-width grip, pull to upper chest"
+        ],
+        [
+          "Focus: Lats",
+          "F2",
+          "Neutral-grip pulldown",
+          3,
+          6,
+          10,
+          5,
+          "2 min",
+          "Neutral handle, or pull-up (weight = added load)"
+        ],
+        [
+          "Focus: Lats",
+          "F3",
+          "Single-arm cable row",
+          3,
+          10,
+          15,
+          5,
+          "90 s",
+          "Elbow to the hip, long stretch. Weaker side's reps"
+        ],
+        [
+          "Focus: Rear delts + rhomboids",
+          "F1",
+          "Chest-supported row (wide)",
+          3,
+          8,
+          12,
+          5,
+          "2 min",
+          "Wide grip, elbows out 45-60 deg"
+        ],
+        [
+          "Focus: Rear delts + rhomboids",
+          "F2",
+          "Reverse pec deck",
+          3,
+          12,
+          20,
+          5,
+          "60 s",
+          "Arms nearly straight, sweep back"
+        ],
+        [
+          "Focus: Rear delts + rhomboids",
+          "F3",
+          "Face pull",
+          3,
+          12,
+          20,
+          5,
+          "60 s",
+          "Rope to forehead, thumbs back"
+        ],
+        [
+          "Focus: Side delts",
+          "F1",
+          "Cable lateral raise",
+          4,
+          12,
+          20,
+          5,
+          "60 s",
+          "Cable behind body, lead with the elbow"
+        ],
+        [
+          "Focus: Side delts",
+          "F2",
+          "Seated DB lateral raise",
+          4,
+          12,
+          20,
+          5,
+          "60 s",
+          "Seated upright, no shrug"
+        ],
+        [
+          "Focus: Front delts",
+          "F1",
+          "Seated DB shoulder press",
+          3,
+          6,
+          10,
+          5,
+          "2 min",
+          "DBs at ear height, press up and slightly in"
+        ],
+        [
+          "Focus: Front delts",
+          "F2",
+          "Machine shoulder press",
+          3,
+          8,
+          12,
+          5,
+          "90 s",
+          "Handles just above shoulder height, no back arch"
+        ],
+        [
+          "Focus: Biceps",
+          "F1",
+          "EZ-bar curl",
+          3,
+          8,
+          12,
+          5,
+          "60 s",
+          "Elbows pinned at your sides"
+        ],
+        [
+          "Focus: Biceps",
+          "F2",
+          "Incline DB curl",
+          3,
+          10,
+          15,
+          5,
+          "60 s",
+          "Bench 45-60 deg, full stretch"
+        ],
+        [
+          "Focus: Biceps",
+          "F3",
+          "Hammer curl",
+          3,
+          10,
+          15,
+          5,
+          "60 s",
+          "Thumbs-up grip"
+        ],
+        [
+          "Focus: Triceps",
+          "F1",
+          "EZ-bar skullcrusher",
+          3,
+          8,
+          12,
+          5,
+          "90 s",
+          "Bar behind the head, elbows up"
+        ],
+        [
+          "Focus: Triceps",
+          "F2",
+          "Overhead cable triceps extension",
+          3,
+          10,
+          15,
+          5,
+          "60 s",
+          "Rope, face away, full stretch"
+        ],
+        [
+          "Focus: Triceps",
+          "F3",
+          "Cable triceps pushdown",
+          3,
+          10,
+          15,
+          5,
+          "60 s",
+          "Elbows pinned, full lockout"
+        ],
+        [
+          "Add-on: Glutes",
+          "add",
+          "Machine hip abduction",
+          2,
+          15,
+          25,
+          5,
+          "60 s",
+          "Focus add-on. Lean forward, 1 s pause"
+        ],
+        [
+          "Add-on: Quads",
+          "add",
+          "Leg extension",
+          2,
+          12,
+          20,
+          5,
+          "60 s",
+          "Focus add-on. 1 s squeeze at the top"
+        ],
+        [
+          "Add-on: Hamstrings",
+          "add",
+          "Seated leg curl",
+          2,
+          10,
+          15,
+          5,
+          "60 s",
+          "Focus add-on. Lean forward slightly"
+        ],
+        [
+          "Add-on: Chest",
+          "add",
+          "Cable fly",
+          2,
+          12,
+          20,
+          5,
+          "60 s",
+          "Focus add-on. Cables at shoulder height"
+        ],
+        [
+          "Add-on: Lats",
+          "add",
+          "Lat pulldown",
+          2,
+          8,
+          12,
+          5,
+          "90 s",
+          "Focus add-on. Pull to upper chest"
+        ],
+        [
+          "Add-on: Rear delts + rhomboids",
+          "add",
+          "Reverse pec deck",
+          2,
+          12,
+          20,
+          5,
+          "60 s",
+          "Focus add-on. Arms nearly straight"
+        ],
+        [
+          "Add-on: Side delts",
+          "add",
+          "Cable lateral raise",
+          2,
+          12,
+          20,
+          5,
+          "60 s",
+          "Focus add-on. Cable behind body"
+        ],
+        [
+          "Add-on: Front delts",
+          "add",
+          "Machine shoulder press",
+          2,
+          8,
+          12,
+          5,
+          "90 s",
+          "Focus add-on. No back arch"
+        ],
+        [
+          "Add-on: Biceps",
+          "add",
+          "Cable curl",
+          2,
+          10,
+          15,
+          5,
+          "60 s",
+          "Focus add-on. Bar at the lowest setting"
+        ],
+        [
+          "Add-on: Triceps",
+          "add",
+          "Cable triceps pushdown",
+          2,
+          10,
+          15,
+          5,
+          "60 s",
+          "Focus add-on. Elbows pinned"
+        ]
+      ]
+    },
+    "Volume": {
+      "start_cell": "A1",
+      "rows": [
+        [
+          "Week starting (Mon)",
+          "=Week!B11",
+          "Hard sets per muscle per week (Mon-Sun). Direct set = 1, indirect = 0.5. Planned follows the Week tab's plan. Targets: 12-20 for focus muscles (Lyle McDonald's 10-20 range), 6-20 for the rest."
+        ],
+        [],
+        [
+          "Muscle",
+          "Sets this week",
+          "Sets last week",
+          "Planned this week (Week plan)",
+          "Target min",
+          "Target max",
+          "This week vs target"
+        ],
+        [
+          "Glutes",
+          "=BYROW(A4:A13,LAMBDA(mu,SUMPRODUCT(COUNTIFS(Log!$C$2:$C$20000,$A$17:$A$80,Log!$A$2:$A$20000,\">=\"&$B$1,Log!$A$2:$A$20000,\"<\"&($B$1+7),Log!$H$2:$H$20000,\"<>*[SWAP*\"),INDEX($B$17:$K$80,0,MATCH(mu,$B$16:$K$16,0)))))",
+          "=BYROW(A4:A13,LAMBDA(mu,SUMPRODUCT(COUNTIFS(Log!$C$2:$C$20000,$A$17:$A$80,Log!$A$2:$A$20000,\">=\"&($B$1-7),Log!$A$2:$A$20000,\"<\"&$B$1,Log!$H$2:$H$20000,\"<>*[SWAP*\"),INDEX($B$17:$K$80,0,MATCH(mu,$B$16:$K$16,0)))))",
+          "=BYROW(A4:A13,LAMBDA(mu,ARRAYFORMULA(SUMPRODUCT(IFERROR(Program!$D$2:$D$200*1,0)*IFERROR(VLOOKUP(Program!$C$2:$C$200,$A$17:$K$80,MATCH(mu,$B$16:$K$16,0)+1,FALSE),0)*IFERROR(VLOOKUP(Program!$A$2:$A$200,Week!$A$32:$F$38,MATCH(Week!$B$1,Week!$A$31:$F$31,0),FALSE),0)))))",
+          "=BYROW(A4:A13,LAMBDA(mu,IF(INDEX(Week!$B$24:$K$24,MATCH(mu,Week!$B$23:$K$23,0)),12,IF(mu=\"Front delts\",0,6))))",
+          20,
+          "=MAP(B4:B13,E4:E13,F4:F13,LAMBDA(b,e,f,IF(b>f,\"Over\",IF(b>=e,\"On target\",\"Under (\"&(e-b)&\" to go)\"))))"
+        ],
+        [
+          "Quads",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [
+          "Hamstrings",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [
+          "Chest",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [
+          "Lats",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [
+          "Rear delts + rhomboids",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [
+          "Side delts",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [
+          "Front delts",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [
+          "Biceps",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [
+          "Triceps",
+          "",
+          "",
+          "",
+          "",
+          20,
+          ""
+        ],
+        [],
+        [
+          "Credits per set (direct 1, indirect 0.5). Exercise names must match Program exactly."
+        ],
+        [
+          "Exercise",
+          "Glutes",
+          "Quads",
+          "Hamstrings",
+          "Chest",
+          "Lats",
+          "Rear delts + rhomboids",
+          "Side delts",
+          "Front delts",
+          "Biceps",
+          "Triceps"
+        ],
+        [
+          "Barbell hip thrust (paused)",
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Romanian deadlift",
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Single-leg leg press (feet high)",
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Machine hip abduction",
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "DB lateral raise",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          "Incline DB curl",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          "Chest-supported row (wide)",
+          0,
+          0,
+          0,
+          0,
+          0.5,
+          1,
+          0,
+          0,
+          0.5,
+          0
+        ],
+        [
+          "Lat pulldown",
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0.5,
+          0
+        ],
+        [
+          "Incline DB press",
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0.5,
+          0,
+          0.5
+        ],
+        [
+          "Cable lateral raise",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          "Reverse pec deck",
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "EZ-bar curl",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          "Hammer curl",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          "Leg press (feet high & wide)",
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "B-stance hip thrust",
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "45-degree back extension",
+          1,
+          0,
+          0.5,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Seated leg curl",
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Kickback machine",
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Machine lateral raise",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          "Reverse pec deck (Lower B)",
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Cable curl",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          "Machine high row (wide)",
+          0,
+          0,
+          0,
+          0,
+          0.5,
+          1,
+          0,
+          0,
+          0.5,
+          0
+        ],
+        [
+          "Neutral-grip pulldown",
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0.5,
+          0
+        ],
+        [
+          "Machine chest press",
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0.5,
+          0,
+          0.5
+        ],
+        [
+          "Seated DB lateral raise",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          "Face pull",
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Preacher curl",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          "Cable rear-delt fly",
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Overhead cable triceps extension",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          "Calf raise",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Abs (cable crunch)",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Leg press (feet mid)",
+          0.5,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Leg extension",
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Cable fly",
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Single-arm cable row",
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          "Seated DB shoulder press",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.5,
+          1,
+          0,
+          0.5
+        ],
+        [
+          "Machine shoulder press",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.5,
+          1,
+          0,
+          0.5
+        ],
+        [
+          "EZ-bar skullcrusher",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          "Cable triceps pushdown",
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  }
+}
