@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bank Statement Insights Dashboard</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-alt: #f0f2f6;
+    --border: #e2e6ee;
+    --text: #151922;
+    --text-muted: #5c667a;
+    --accent: #2563eb;
+    --accent-soft: rgba(37, 99, 235, 0.12);
+    --green: #16a34a;
+    --green-soft: rgba(22, 163, 74, 0.12);
+    --red: #dc2626;
+    --red-soft: rgba(220, 38, 38, 0.12);
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.12);
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --radius: 12px;
+  }
+  [data-theme="dark"] {
+    --bg: #0f131a;
+    --surface: #171c26;
+    --surface-alt: #1f2633;
+    --border: #2a3344;
+    --text: #edf1f7;
+    --text-muted: #9aa5b8;
+    --accent: #60a5fa;
+    --accent-soft: rgba(96, 165, 250, 0.16);
+    --green: #4ade80;
+    --green-soft: rgba(74, 222, 128, 0.15);
+    --red: #f87171;
+    --red-soft: rgba(248, 113, 113, 0.15);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.15);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 24px;
+  }
+  h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+  .subtitle { color: var(--text-muted); font-size: 0.9rem; margin-top: 2px; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
+  }
+  .pill.offline { color: var(--green); border-color: var(--green-soft); background: var(--green-soft); }
+  button.btn {
+    cursor: pointer; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); border-radius: 8px; padding: 7px 12px; font-size: 0.85rem; font-weight: 500;
+  }
+  button.btn:hover { background: var(--surface-alt); }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 14px; margin-bottom: 20px;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow);
+  }
+  .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); font-weight: 600; }
+  .kpi-value { font-size: 1.55rem; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .warn { color: var(--amber); }
+
+  .grid-2 { display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 16px; margin-bottom: 16px; }
+  .grid-2-eq { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .grid-2, .grid-2-eq { grid-template-columns: 1fr; } }
+
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; gap: 8px;
+  }
+  .card-title { margin: 0; font-size: 1rem; font-weight: 650; }
+  .card-hint { font-size: 0.78rem; color: var(--text-muted); }
+
+  .donut-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+  .donut-svg { width: 200px; height: 200px; flex-shrink: 0; }
+  .legend { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow-y: auto; }
+  .legend-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 8px; border-radius: 7px; cursor: pointer; font-size: 0.84rem;
+    transition: background 0.12s;
+  }
+  .legend-row:hover, .legend-row.active { background: var(--surface-alt); }
+  .legend-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .legend-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .legend-val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .legend-pct { color: var(--text-muted); font-size: 0.78rem; margin-left: 4px; }
+
+  .bar-chart { width: 100%; height: 230px; display: block; }
+  .split-bar { display: flex; height: 18px; border-radius: 9px; overflow: hidden; background: var(--surface-alt); margin: 10px 0 12px; }
+  .split-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.84rem; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); font-weight: 650; user-select: none; }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { color: var(--text); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:hover td { background: var(--surface-alt); }
+
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600;
+    background: var(--surface-alt); color: var(--text-muted);
+  }
+  .badge.fixed { background: var(--accent-soft); color: var(--accent); }
+  .badge.variable { background: var(--green-soft); color: var(--green); }
+  .badge.discretionary { background: var(--amber-soft); color: var(--amber); }
+  .badge.anomaly { background: var(--red-soft); color: var(--red); }
+  .badge.recurring { background: var(--accent-soft); color: var(--accent); }
+
+  .filters {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center;
+  }
+  .filters input, .filters select {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 10px; font-size: 0.85rem;
+  }
+  .filters input { flex: 1; min-width: 180px; }
+  .table-wrap { overflow-x: auto; max-height: 480px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .empty { color: var(--text-muted); font-size: 0.88rem; padding: 14px 0; }
+  .footer-note { margin-top: 20px; font-size: 0.78rem; color: var(--text-muted); text-align: center; }
+  @media print { .header-actions, .filters { display: none; } .table-wrap { max-height: none; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Bank Statement Insights</h1>
+      <div class="subtitle" id="periodSubtitle">Loading...</div>
+    </div>
+    <div class="header-actions">
+      <span class="pill offline">100% Offline &amp; Local</span>
+      <button class="btn" id="themeToggle" type="button">Toggle Theme</button>
+    </div>
+  </header>
+
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <section class="card" style="margin-bottom: 16px;" id="splitCard">
+    <div class="card-header">
+      <h2 class="card-title">Needs vs. Wants Split (Fixed / Variable / Discretionary)</h2>
+      <span class="card-hint" id="splitHint"></span>
+    </div>
+    <div class="split-bar" id="splitBar"></div>
+    <div class="split-legend" id="splitLegend"></div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Spending by Category</h2>
+        <span class="card-hint">Click a category to filter table</span>
+      </div>
+      <div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 200 200" id="donutSvg"></svg>
+        <div class="legend" id="categoryLegend"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Monthly Cashflow</h2>
+        <span class="card-hint" id="cashflowHint">Income vs. Net Spend</span>
+      </div>
+      <svg class="bar-chart" id="monthlySvg" viewBox="0 0 600 230" preserveAspectRatio="none"></svg>
+    </div>
+  </section>
+
+  <section class="grid-2-eq">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Recurring &amp; Subscriptions</h2>
+        <span class="card-hint" id="subSummary"></span>
+      </div>
+      <div id="recurringWrap"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Anomalies &amp; Spikes</h2>
+        <span class="card-hint" id="anomalySummary"></span>
+      </div>
+      <div id="anomalyWrap"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Transaction Explorer</h2>
+      <span class="card-hint" id="txCountHint"></span>
+    </div>
+    <div class="filters">
+      <input type="search" id="searchInput" placeholder="Search merchant or description..." />
+      <select id="categoryFilter"><option value="">All Categories</option></select>
+      <select id="monthFilter"><option value="">All Months</option></select>
+      <select id="accountFilter"><option value="">All Accounts</option></select>
+      <select id="typeFilter">
+        <option value="">All Types</option>
+        <option value="spend">Spending Only</option>
+        <option value="income">Income Only</option>
+        <option value="transfer">Transfers Only</option>
+        <option value="recurring">Recurring Only</option>
+        <option value="anomaly">Anomalies Only</option>
+      </select>
+      <button class="btn" id="resetFilters" type="button">Reset</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" data-sort="date">Date</th>
+            <th class="sortable" data-sort="merchant">Merchant</th>
+            <th class="sortable" data-sort="category">Category</th>
+            <th>Account</th>
+            <th>Flags</th>
+            <th class="num sortable" data-sort="amount">Amount</th>
+          </tr>
+        </thead>
+        <tbody id="txBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="footer-note" id="footerNote"></div>
+</div>
+
+<script>
+const DATA = __DASHBOARD_DATA__;
+const PALETTE = [
+  "#2563eb", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444",
+  "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#6366f1",
+  "#84cc16", "#64748b"
+];
+
+const CURRENCY_SYMBOLS = { USD: "$", GBP: "£", EUR: "€", CAD: "C$", AUD: "A$", JPY: "¥", CHF: "CHF " };
+const cur = DATA.metrics.currency || "USD";
+const sym = CURRENCY_SYMBOLS[cur] || (cur + " ");
+
+function fmtMoney(v, signed = false) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "N/A";
+  const sign = v < 0 ? "-" : (signed && v > 0 ? "+" : "");
+  return sign + sym + Math.abs(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtPct(v) {
+  if (v === null || v === undefined) return "N/A";
+  return v.toFixed(1) + "%";
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Theme toggle
+const themeBtn = document.getElementById("themeToggle");
+themeBtn.addEventListener("click", () => {
+  const curTheme = document.documentElement.getAttribute("data-theme");
+  document.documentElement.setAttribute("data-theme", curTheme === "dark" ? "light" : "dark");
+});
+
+const m = DATA.metrics;
+const s = m.summary;
+document.getElementById("periodSubtitle").textContent =
+  `${m.period.start_date} to ${m.period.end_date} (${m.period.days} days, ${m.period.months_count} month${m.period.months_count === 1 ? "" : "s"}) · Accounts: ${m.data_quality.accounts.join(", ")}`;
+
+// KPI Cards
+const kpis = [
+  { label: "Total Income", value: fmtMoney(s.total_income), cls: s.total_income > 0 ? "pos" : "", sub: s.total_income === 0 ? "No income in statements" : `${fmtMoney(s.avg_monthly_income)} / mo avg` },
+  { label: "Net Spend", value: fmtMoney(s.net_spend), cls: "", sub: `${fmtMoney(s.avg_daily_spend)} / day · ${fmtMoney(s.avg_monthly_spend)} / mo` },
+  { label: "Net Cashflow", value: fmtMoney(s.net_cashflow, true), cls: s.net_cashflow >= 0 ? "pos" : "neg", sub: s.refunds_total > 0 ? `Includes ${fmtMoney(s.refunds_total)} refunds` : "Income minus Net Spend" },
+  { label: "Savings Rate", value: s.savings_rate_pct !== null ? fmtPct(s.savings_rate_pct) : "N/A", cls: s.savings_rate_pct !== null ? (s.savings_rate_pct >= 20 ? "pos" : s.savings_rate_pct >= 0 ? "warn" : "neg") : "", sub: s.savings_rate_pct !== null ? "Target ≥ 20%" : "Add checking/income statement" },
+  { label: "Est. Recurring / Mo", value: fmtMoney(m.recurring_summary.monthly_total), cls: "", sub: `${m.recurring_summary.count} active (${fmtMoney(m.recurring_summary.annual_total)}/yr)` },
+  { label: "Uncategorized", value: fmtPct(m.data_quality.uncategorized_spend_pct), cls: m.data_quality.uncategorized_spend_pct > 5 ? "warn" : "pos", sub: `${m.data_quality.uncategorized_count} txns · ${m.data_quality.transfers_excluded} transfers excluded` }
+];
+document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
+  <div class="card">
+    <div class="kpi-label">${esc(k.label)}</div>
+    <div class="kpi-value ${k.cls}">${esc(k.value)}</div>
+    <div class="kpi-sub">${esc(k.sub)}</div>
+  </div>
+`).join("");
+
+// Fixed / Variable / Discretionary Split
+const split = m.cost_type_breakdown;
+const splitParts = [
+  { key: "Fixed (Essential)", val: split.fixed, color: "#2563eb" },
+  { key: "Variable (Essential)", val: split.variable, color: "#10b981" },
+  { key: "Discretionary (Wants)", val: split.discretionary, color: "#f59e0b" }
+];
+const totalPositiveSplit = Math.max(splitParts.reduce((acc, p) => acc + Math.max(0, p.val), 0), 0.01);
+const totalSpendForSplit = Math.max(split.fixed + split.variable + split.discretionary, 0.01);
+document.getElementById("splitBar").innerHTML = splitParts.map(p =>
+  `<div style="width:${(Math.max(0, p.val) / totalPositiveSplit * 100).toFixed(2)}%;background:${p.color}" title="${esc(p.key)}: ${fmtMoney(p.val)}"></div>`
+).join("");
+document.getElementById("splitLegend").innerHTML = splitParts.map(p => {
+  const pctSpend = (p.val / totalSpendForSplit * 100).toFixed(1);
+  const pctInc = s.total_income > 0 ? ` (${(p.val / s.total_income * 100).toFixed(1)}% of income)` : "";
+  return `<span><span class="swatch" style="display:inline-block;background:${p.color};margin-right:6px"></span><strong>${esc(p.key)}</strong>: ${fmtMoney(p.val)} · ${pctSpend}% of spend${pctInc}</span>`;
+}).join("");
+if (s.total_income > 0) {
+  const needsPct = ((split.fixed + split.variable) / s.total_income * 100).toFixed(1);
+  const wantsPct = (split.discretionary / s.total_income * 100).toFixed(1);
+  document.getElementById("splitHint").textContent = `50/30/20 check: Needs ${needsPct}% · Wants ${wantsPct}% · Savings ${fmtPct(s.savings_rate_pct)}`;
+}
+
+// Donut Chart
+const cats = m.categories.filter(c => c.net_spend > 0);
+const donutSvg = document.getElementById("donutSvg");
+const legendEl = document.getElementById("categoryLegend");
+let activeCategory = "";
+
+function renderDonut() {
+  const total = cats.reduce((a, c) => a + c.net_spend, 0) || 1;
+  const r = 74, cx = 100, cy = 100, circ = 2 * Math.PI * r;
+  let offset = 0;
+  const circles = cats.map((c, i) => {
+    const frac = c.net_spend / total;
+    const dash = frac * circ;
+    const color = PALETTE[i % PALETTE.length];
+    const opacity = activeCategory && activeCategory !== c.category ? 0.28 : 1;
+    const el = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="28"
+      stroke-dasharray="${dash.toFixed(2)} ${(circ - dash).toFixed(2)}"
+      stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"
+      opacity="${opacity}" style="cursor:pointer" data-cat="${esc(c.category)}">
+      <title>${esc(c.category)}: ${fmtMoney(c.net_spend)} (${fmtPct(c.share_pct)})</title>
+    </circle>`;
+    offset += dash;
+    return el;
+  }).join("");
+  const centerLabel = activeCategory ? activeCategory.slice(0, 14) : "Net Spend";
+  const centerVal = activeCategory ? fmtMoney((cats.find(c => c.category === activeCategory) || { net_spend: 0 }).net_spend) : fmtMoney(s.net_spend);
+  donutSvg.innerHTML = circles +
+    `<text x="100" y="94" text-anchor="middle" fill="var(--text-muted)" font-size="11">${esc(centerLabel)}</text>` +
+    `<text x="100" y="114" text-anchor="middle" fill="var(--text)" font-size="15" font-weight="700">${esc(centerVal)}</text>`;
+  donutSvg.querySelectorAll("circle[data-cat]").forEach(el => {
+    el.addEventListener("click", () => toggleCategoryFilter(el.getAttribute("data-cat")));
+  });
+
+  legendEl.innerHTML = cats.map((c, i) => `
+    <div class="legend-row ${activeCategory === c.category ? "active" : ""}" data-cat="${esc(c.category)}">
+      <div class="legend-left">
+        <span class="swatch" style="background:${PALETTE[i % PALETTE.length]}"></span>
+        <span class="legend-name">${esc(c.category)}</span>
+      </div>
+      <div class="legend-val">${fmtMoney(c.net_spend)}<span class="legend-pct">${fmtPct(c.share_pct)}</span></div>
+    </div>
+  `).join("");
+  legendEl.querySelectorAll(".legend-row").forEach(row => {
+    row.addEventListener("click", () => toggleCategoryFilter(row.getAttribute("data-cat")));
+  });
+}
+
+function toggleCategoryFilter(cat) {
+  activeCategory = activeCategory === cat ? "" : cat;
+  document.getElementById("categoryFilter").value = activeCategory;
+  renderDonut();
+  renderTable();
+}
+
+// Monthly Cashflow Bar Chart
+function renderMonthlyChart() {
+  const months = m.monthly_trends;
+  const svg = document.getElementById("monthlySvg");
+  if (!months.length) {
+    svg.innerHTML = `<text x="300" y="115" text-anchor="middle" fill="var(--text-muted)" font-size="14">No monthly data</text>`;
+    return;
+  }
+  const maxVal = Math.max(...months.map(x => Math.max(x.income, x.net_spend)), 100);
+  const padL = 56, padR = 16, padT = 20, padB = 34;
+  const w = 600 - padL - padR, h = 230 - padT - padB;
+  const slot = w / months.length;
+  const barW = Math.min(28, slot * 0.34);
+  let out = "";
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + (h * i / 4);
+    const val = maxVal * (1 - i / 4);
+    out += `<line x1="${padL}" y1="${y}" x2="${600 - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3" />`;
+    out += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--text-muted)" font-size="10">${sym}${Math.round(val).toLocaleString()}</text>`;
+  }
+  months.forEach((mo, idx) => {
+    const cx = padL + slot * idx + slot / 2;
+    const hInc = (mo.income / maxVal) * h;
+    const hSp = (mo.net_spend / maxVal) * h;
+    out += `<rect x="${cx - barW - 2}" y="${padT + h - hInc}" width="${barW}" height="${hInc}" rx="3" fill="#16a34a" opacity="0.85"><title>${mo.month} Income: ${fmtMoney(mo.income)}</title></rect>`;
+    out += `<rect x="${cx + 2}" y="${padT + h - hSp}" width="${barW}" height="${hSp}" rx="3" fill="#2563eb" opacity="0.9"><title>${mo.month} Spend: ${fmtMoney(mo.net_spend)} (Net: ${fmtMoney(mo.net_cashflow, true)})</title></rect>`;
+    out += `<text x="${cx}" y="${230 - 12}" text-anchor="middle" fill="var(--text-muted)" font-size="11">${esc(mo.month)}</text>`;
+  });
+  out += `<rect x="${padL}" y="4" width="10" height="10" rx="2" fill="#16a34a" /><text x="${padL + 14}" y="13" fill="var(--text-muted)" font-size="10">Income</text>`;
+  out += `<rect x="${padL + 66}" y="4" width="10" height="10" rx="2" fill="#2563eb" /><text x="${padL + 80}" y="13" fill="var(--text-muted)" font-size="10">Net Spend</text>`;
+  svg.innerHTML = out;
+}
+
+// Recurring Table
+const recWrap = document.getElementById("recurringWrap");
+document.getElementById("subSummary").textContent = `${m.recurring_summary.count} detected · ~${fmtMoney(m.recurring_summary.annual_total)}/yr`;
+if (!m.recurring_charges.length) {
+  recWrap.innerHTML = `<div class="empty">No recurring charges detected yet (add 2+ months of statements for best results).</div>`;
+} else {
+  recWrap.innerHTML = `<table><thead><tr><th>Merchant</th><th>Cadence</th><th class="num">Avg</th><th class="num">Est./Yr</th></tr></thead><tbody>` +
+    m.recurring_charges.slice(0, 12).map(r => `<tr>
+      <td><strong>${esc(r.merchant)}</strong><div style="font-size:0.75rem;color:var(--text-muted)">${esc(r.category)}${r.price_increase_pct ? ` · <span class="neg">▲ ${r.price_increase_pct.toFixed(1)}% price increase</span>` : ""}</div></td>
+      <td><span class="badge recurring">${esc(r.cadence)}</span></td>
+      <td class="num">${fmtMoney(r.avg_amount)}</td>
+      <td class="num">${fmtMoney(r.annual_estimate)}</td>
+    </tr>`).join("") + `</tbody></table>`;
+}
+
+// Anomalies Table
+const anomWrap = document.getElementById("anomalyWrap");
+const allAnoms = m.anomalies.transactions || [];
+const spikes = m.anomalies.category_spikes || [];
+document.getElementById("anomalySummary").textContent = `${allAnoms.length} outlier txns · ${spikes.length} category spikes`;
+if (!allAnoms.length && !spikes.length) {
+  anomWrap.innerHTML = `<div class="empty">No major spending anomalies or spikes detected in this period.</div>`;
+} else {
+  let html = "";
+  if (spikes.length) {
+    html += `<div style="margin-bottom:10px">` + spikes.map(sp =>
+      `<div style="padding:7px 10px;border-radius:8px;background:var(--amber-soft);margin-bottom:6px;font-size:0.83rem">
+        <strong>${esc(sp.category)}</strong> spiked in ${esc(sp.month)}: ${fmtMoney(sp.amount)} vs ${fmtMoney(sp.prior_avg)} avg (<strong class="warn">+${sp.pct_above_avg.toFixed(0)}%</strong>)
+      </div>`
+    ).join("") + `</div>`;
+  }
+  if (allAnoms.length) {
+    html += `<table><thead><tr><th>Date</th><th>Merchant</th><th>Reason</th><th class="num">Amount</th></tr></thead><tbody>` +
+      allAnoms.slice(0, 10).map(a => `<tr>
+        <td>${esc(a.date)}</td>
+        <td><strong>${esc(a.merchant)}</strong><div style="font-size:0.75rem;color:var(--text-muted)">${esc(a.category)}</div></td>
+        <td><span class="badge anomaly">${esc(a.reason)}</span></td>
+        <td class="num neg">${fmtMoney(a.amount)}</td>
+      </tr>`).join("") + `</tbody></table>`;
+  }
+  anomWrap.innerHTML = html;
+}
+
+// Populate Filters
+const txns = DATA.transactions;
+const catSel = document.getElementById("categoryFilter");
+[...new Set(txns.map(t => t.category))].sort().forEach(c => {
+  catSel.innerHTML += `<option value="${esc(c)}">${esc(c)}</option>`;
+});
+const moSel = document.getElementById("monthFilter");
+[...new Set(txns.map(t => t.date.slice(0, 7)))].sort().reverse().forEach(mo => {
+  moSel.innerHTML += `<option value="${esc(mo)}">${esc(mo)}</option>`;
+});
+const accSel = document.getElementById("accountFilter");
+[...new Set(txns.map(t => t.account))].sort().forEach(ac => {
+  accSel.innerHTML += `<option value="${esc(ac)}">${esc(ac)}</option>`;
+});
+
+let sortKey = "date", sortAsc = false;
+document.querySelectorAll("th.sortable").forEach(th => {
+  th.addEventListener("click", () => {
+    const k = th.getAttribute("data-sort");
+    if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = k !== "date"; }
+    renderTable();
+  });
+});
+
+["searchInput", "categoryFilter", "monthFilter", "accountFilter", "typeFilter"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => {
+    if (id === "categoryFilter") { activeCategory = catSel.value; renderDonut(); }
+    renderTable();
+  });
+});
+document.getElementById("resetFilters").addEventListener("click", () => {
+  document.getElementById("searchInput").value = "";
+  catSel.value = ""; moSel.value = ""; accSel.value = "";
+  document.getElementById("typeFilter").value = "";
+  activeCategory = "";
+  renderDonut();
+  renderTable();
+});
+
+function renderTable() {
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+  const fCat = catSel.value, fMo = moSel.value, fAcc = accSel.value, fType = document.getElementById("typeFilter").value;
+  let rows = txns.filter(t => {
+    if (fCat && t.category !== fCat) return false;
+    if (fMo && !t.date.startsWith(fMo)) return false;
+    if (fAcc && t.account !== fAcc) return false;
+    if (fType === "spend" && !["fixed", "variable", "discretionary"].includes(t.cost_type)) return false;
+    if (fType === "income" && t.cost_type !== "income") return false;
+    if (fType === "transfer" && t.cost_type !== "transfer") return false;
+    if (fType === "recurring" && !t.is_recurring) return false;
+    if (fType === "anomaly" && !t.is_anomaly) return false;
+    if (q && !(t.merchant.toLowerCase().includes(q) || t.description.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  rows.sort((a, b) => {
+    const va = a[sortKey], vb = b[sortKey];
+    const cmp = typeof va === "number" ? va - vb : String(va).localeCompare(String(vb));
+    return sortAsc ? cmp : -cmp;
+  });
+  const sum = rows.reduce((acc, r) => acc + r.amount, 0);
+  document.getElementById("txCountHint").textContent = `Showing ${rows.length} of ${txns.length} transactions · Net: ${fmtMoney(sum, true)}`;
+  document.getElementById("txBody").innerHTML = rows.slice(0, 500).map(t => {
+    const flags = [];
+    if (t.is_recurring) flags.push(`<span class="badge recurring">Recurring</span>`);
+    if (t.is_anomaly) flags.push(`<span class="badge anomaly">Anomaly</span>`);
+    if (t.cost_type === "transfer") flags.push(`<span class="badge">Transfer</span>`);
+    return `<tr>
+      <td>${esc(t.date)}</td>
+      <td><strong>${esc(t.merchant)}</strong><div style="font-size:0.75rem;color:var(--text-muted)">${esc(t.description)}</div></td>
+      <td><span class="badge ${esc(t.cost_type)}">${esc(t.category)}</span><div style="font-size:0.74rem;color:var(--text-muted)">${esc(t.subcategory)}</div></td>
+      <td style="font-size:0.8rem;color:var(--text-muted)">${esc(t.account)}</td>
+      <td>${flags.join(" ")}</td>
+      <td class="num ${t.amount >= 0 ? "pos" : ""}">${fmtMoney(t.amount, true)}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" class="empty">No matching transactions.</td></tr>`;
+}
+
+document.getElementById("footerNote").textContent =
+  `Generated locally by bank-statement-insights · ${m.data_quality.total_rows_kept} transactions analyzed · ${m.data_quality.duplicates_removed} duplicates removed · Zero external network requests.`;
+
+renderDonut();
+renderMonthlyChart();
+renderTable();
+</script>
+</body>
+</html>
