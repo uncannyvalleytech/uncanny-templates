@@ -8,11 +8,11 @@ A collection of free, open-source spreadsheet templates and auditable plain-text
 
 | Template / Skill | Best For | Format & Source |
 |---|---|---|
-| **AI Vendor Evaluation Scorecard** | Vetting AI tools across Security & Trust, Model Transparency, Data Privacy, Regulatory Compliance, and Operational Lifecycle (10-pt scale + 17 mandatory gates) | [Download .xlsx](downloads/AI-Vendor-Evaluation-Scorecard.xlsx) *(Excel & Google Sheets)* |
-| **Vendor Security Evaluation Scorecard** | General SaaS & third-party security assessments across 7 domains (100-pt scale + 5 mandatory deal-breaker gates + evidence links) | [Download .xlsx](downloads/Vendor-Security-Evaluation-Scorecard.xlsx) *(Excel & Google Sheets)* |
-| **Debt Payoff Planner** | Personal debt payoff modeling comparing Avalanche, Snowball, and Shrinking Minimums over up to 50 years / 10 debts, with linked monthly budget and payoff chart | [Download .xlsx](downloads/Debt-Payoff-Planner.xlsx) *(Excel & Google Sheets)* |
-| **Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending and outputs monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | [Browse Source](skills/bank-statement-insights/) *(Plain-Text Agent Skill)* |
-| **Gym Trainer** *(5-Tab Workout Tracker + Companion AI Coach)* | 4-day Upper/Lower & Full Body Google Sheets tracker (`Next`, `Week`, `Log`, `Program`, `Volume`) + phone-friendly AI coach that auto-creates your private Sheet from a plain-text blueprint | [Browse Source](skills/gym-trainer/) *(Plain-Text Skill + Blueprint)* |
+| **(WORK) AI Vendor Evaluation Scorecard** | Vetting AI tools across Security & Trust, Model Transparency, Data Privacy, Regulatory Compliance, and Operational Lifecycle (10-pt scale + 17 mandatory gates) | [Download .xlsx](downloads/AI-Vendor-Evaluation-Scorecard.xlsx) *(Excel & Google Sheets)* |
+| **(WORK) Vendor Security Evaluation Scorecard** | General SaaS & third-party security assessments across 7 domains (100-pt scale + 5 mandatory deal-breaker gates + evidence links) | [Download .xlsx](downloads/Vendor-Security-Evaluation-Scorecard.xlsx) *(Excel & Google Sheets)* |
+| **(PERSONAL) Debt Payoff Planner** | Personal debt payoff modeling comparing Avalanche, Snowball, and Shrinking Minimums over up to 50 years / 10 debts, with linked monthly budget and payoff chart | [Download .xlsx](downloads/Debt-Payoff-Planner.xlsx) *(Excel & Google Sheets)* |
+| **(PERSONAL) Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending and outputs monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | [Browse Source](skills/bank-statement-insights/) *(Plain-Text Agent Skill)* |
+| **(PERSONAL) Gym Trainer** *(5-Tab Workout Tracker + Companion AI Coach)* | 4-day Upper/Lower & Full Body Google Sheets tracker (`Next`, `Week`, `Log`, `Program`, `Volume`) + phone-friendly AI coach that auto-creates your private Sheet from a plain-text blueprint | [Browse Source](skills/gym-trainer/) *(Plain-Text Skill + Blueprint)* |
 
 ---
 
