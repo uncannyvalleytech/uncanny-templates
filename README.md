@@ -1,6 +1,6 @@
 # Uncanny Toolkit
 
-A collection of free, open-source spreadsheet templates and auditable plain-text AI skills hosted 100% on GitHub—with zero external Google Drive dependencies. Every `.xlsx` template works natively in Microsoft Excel (365 / 2021+) and Google Sheets (upload to Drive → **Open with Google Sheets**), and the Gym Trainer skill builds your private 5-tab Google Sheet directly from its plain-text blueprint.
+A collection of free, open-source spreadsheet templates and auditable plain-text AI skills hosted 100% on GitHub. Every `.xlsx` template works natively in Microsoft Excel (365 / 2021+) and Google Sheets (upload to Drive → **Open with Google Sheets**), and the Gym Trainer skill builds your private 5-tab Google Sheet directly from its plain-text blueprint.
 
 ---
 
