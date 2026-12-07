@@ -11,7 +11,7 @@ A collection of free, open-source Google Sheets templates designed for immediate
 | **AI Vendor Evaluation Scorecard** | Vetting AI tools across Security & Trust, Model Transparency, Data Privacy, Regulatory Compliance, and Operational Lifecycle (10-pt scale + 17 mandatory gates) | [Preview](https://docs.google.com/spreadsheets/d/1hnPz8wFDGX6PiJT4xJH_tX60IeusMix_54k58PLBxl4/template/preview) · [Make a Copy](https://docs.google.com/spreadsheets/d/1hnPz8wFDGX6PiJT4xJH_tX60IeusMix_54k58PLBxl4/copy) | [Download .xlsx](downloads/AI-Vendor-Evaluation-Scorecard.xlsx) |
 | **Vendor Security Evaluation Scorecard** | General SaaS & third-party security assessments across 7 domains (100-pt scale + 5 mandatory deal-breaker gates + evidence links) | [Preview](https://docs.google.com/spreadsheets/d/1Q6WTuXuz7nYKE0tTJAHKQL4afv4Ubo2Cei8SLN-U1Wc/template/preview) · [Make a Copy](https://docs.google.com/spreadsheets/d/1Q6WTuXuz7nYKE0tTJAHKQL4afv4Ubo2Cei8SLN-U1Wc/copy) | [Download .xlsx](downloads/Vendor-Security-Evaluation-Scorecard.xlsx) |
 | **Debt Payoff Planner** | Personal debt payoff modeling comparing Avalanche, Snowball, and Shrinking Minimums over up to 50 years / 10 debts, with linked monthly budget and payoff chart | [Preview](https://docs.google.com/spreadsheets/d/17S8npoYSrb-mMplHsvMybnVo-RdnUC6q9SCv9VSPCGU/template/preview) · [Make a Copy](https://docs.google.com/spreadsheets/d/17S8npoYSrb-mMplHsvMybnVo-RdnUC6q9SCv9VSPCGU/copy) | [Download .xlsx](downloads/Debt-Payoff-Planner.xlsx) |
-| **Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending and outputs monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | *Portable Agent Skill (Claude, Antigravity, Codex)* | [Download .zip](downloads/bank-statement-insights.zip) |
+| **Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending and outputs monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | *Plain-Text Agent Skill (Claude, Antigravity, Codex)* | [Browse Source](skills/bank-statement-insights/) |
 
 ---
 
@@ -38,14 +38,18 @@ A collection of free, open-source Google Sheets templates designed for immediate
 - **Five-tab model**: `Budget`, `Plan` (with payoff comparison chart), `Avalanche`, `Snowball`, and `Minimums only`.
 - **Dynamic start date**: Automatically defaults to the 1st of next month whenever copied.
 - **Sample data included**: Pre-loaded with clearly labeled sample figures so you can see the Avalanche vs. Snowball comparison immediately before entering your own numbers.
-- **Companion AI skill included**: Use [Bank Statement Insights](downloads/bank-statement-insights.zip) to analyze your bank/credit card statements locally and generate ready-to-paste monthly numbers for the `Budget` tab (`B5:B26`) without double-counting loan or card payments.
+- **Companion AI skill included**: Use [Bank Statement Insights](skills/bank-statement-insights/) to analyze your bank/credit card statements locally and generate ready-to-paste monthly numbers for the `Budget` tab (`B5:B26`) without double-counting loan or card payments.
 
 ### 4. Companion Agent Skill: Bank Statement Insights
-- **Built to pair with the Debt Payoff Planner**: Parses CSV and PDF bank/credit card statements 100% locally (Python 3.9+ stdlib only, zero external CDNs, automatic account/card/SSN masking) and generates `report.md`, an offline interactive `dashboard.html`, `categorized_transactions.csv`, and persistent `merchant_rules.json`.
+- **Built to pair with the Debt Payoff Planner**: Plain-text Python 3.9+ stdlib scripts and an offline HTML dashboard template stored directly in [`skills/bank-statement-insights/`](skills/bank-statement-insights/)—no opaque binaries or pre-packaged `.zip` downloads.
 - **Direct `Budget` & `Plan` mapping**: Section 9 of `report.md` (and `metrics.json`) normalizes mid-month billing cycles and maps monthly income (`B5`–`B8`) and living costs (`B11`–`B24`) cell-for-cell to `Debt-Payoff-Planner.xlsx`, excluding `Debt & Loans` from living costs so they aren't double-counted on the `Plan` tab.
+- **Audit before you run (zero network calls)**: Every script and asset is readable in full right here in GitHub, masks account/card numbers and SSNs automatically, and makes zero network requests. You can verify before running on real statements (or test on redacted/sample CSVs first):
+  ```bash
+  grep -rnE 'import (urllib|requests|http|socket)|fetch\(|XMLHttpRequest|https?://' skills/bank-statement-insights/scripts skills/bank-statement-insights/assets
+  ```
 - **How to install**:
-  - **Claude Desktop / Claude.ai**: Upload `downloads/bank-statement-insights.zip` under **Settings → Capabilities → Skills**.
-  - **Claude Code / Antigravity / Codex**: Unzip `downloads/bank-statement-insights.zip` into `~/.claude/skills/`, `~/.gemini/config/skills/`, or `~/.codex/skills/`.
+  - **Claude Code / Antigravity / Codex**: Copy `skills/bank-statement-insights/` into `~/.claude/skills/`, `~/.gemini/config/skills/`, or `~/.codex/skills/`.
+  - **Claude Desktop / Claude.ai**: Zip `skills/bank-statement-insights/` locally after reviewing the code and upload it under **Settings → Capabilities → Skills**.
 
 ---
 
