@@ -1,6 +1,6 @@
-# Uncanny Templates
+# Uncanny Templates — Governance, Personal Finance & Fitness Toolkit
 
-A collection of free, open-source Google Sheets templates designed for immediate 1-click use and community iteration. Every template works out of the box in Google Sheets (recommended for full formula compatibility) and also includes an `.xlsx` download fallback.
+A collection of free, open-source Google Sheets templates and auditable plain-text AI skills designed for immediate 1-click use and community iteration. Every template works out of the box in Google Sheets (recommended for full formula compatibility) and includes an `.xlsx` download fallback where Excel supports the formulas.
 
 ---
 
@@ -11,7 +11,9 @@ A collection of free, open-source Google Sheets templates designed for immediate
 | **AI Vendor Evaluation Scorecard** | Vetting AI tools across Security & Trust, Model Transparency, Data Privacy, Regulatory Compliance, and Operational Lifecycle (10-pt scale + 17 mandatory gates) | [Preview](https://docs.google.com/spreadsheets/d/1hnPz8wFDGX6PiJT4xJH_tX60IeusMix_54k58PLBxl4/template/preview) · [Make a Copy](https://docs.google.com/spreadsheets/d/1hnPz8wFDGX6PiJT4xJH_tX60IeusMix_54k58PLBxl4/copy) | [Download .xlsx](downloads/AI-Vendor-Evaluation-Scorecard.xlsx) |
 | **Vendor Security Evaluation Scorecard** | General SaaS & third-party security assessments across 7 domains (100-pt scale + 5 mandatory deal-breaker gates + evidence links) | [Preview](https://docs.google.com/spreadsheets/d/1Q6WTuXuz7nYKE0tTJAHKQL4afv4Ubo2Cei8SLN-U1Wc/template/preview) · [Make a Copy](https://docs.google.com/spreadsheets/d/1Q6WTuXuz7nYKE0tTJAHKQL4afv4Ubo2Cei8SLN-U1Wc/copy) | [Download .xlsx](downloads/Vendor-Security-Evaluation-Scorecard.xlsx) |
 | **Debt Payoff Planner** | Personal debt payoff modeling comparing Avalanche, Snowball, and Shrinking Minimums over up to 50 years / 10 debts, with linked monthly budget and payoff chart | [Preview](https://docs.google.com/spreadsheets/d/17S8npoYSrb-mMplHsvMybnVo-RdnUC6q9SCv9VSPCGU/template/preview) · [Make a Copy](https://docs.google.com/spreadsheets/d/17S8npoYSrb-mMplHsvMybnVo-RdnUC6q9SCv9VSPCGU/copy) | [Download .xlsx](downloads/Debt-Payoff-Planner.xlsx) |
-| **Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending and outputs monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | *Plain-Text Agent Skill (Claude, Gemini, Codex)* | [Browse Source](skills/bank-statement-insights/) |
+| **Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending and outputs monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | *Plain-Text Agent Skill (Claude, Antigravity, Codex)* | [Browse Source](skills/bank-statement-insights/) |
+| **Gym Trainer (5-Tab Workout Tracker)** | Lyle McDonald–style 4-day Upper/Lower & Full Body tracker (`Next`, `Week`, `Log`, `Program`, `Volume`) with double progression, break reductions, and automatic 7th-week deloads | [Preview](https://docs.google.com/spreadsheets/d/1F3QDO7slIGqMwD9JRJ9-Wy5EuNnyIjKrmZUb9FUXohE/template/preview) · [Make a Copy](https://docs.google.com/spreadsheets/d/1F3QDO7slIGqMwD9JRJ9-Wy5EuNnyIjKrmZUb9FUXohE/copy) | *Google Sheets Only (Live Connector)* |
+| **Gym Trainer Skill** *(Companion AI Coach for Workout Tracker)* | Phone-friendly workout coach that reads `Next`/`Week`/`Log` and logs every set immediately with idempotent session/set IDs while the Sheet handles all progression math | *Plain-Text Agent Skill (Claude, Antigravity, Codex)* | [Browse Source](skills/gym-trainer/) |
 
 ---
 
@@ -50,6 +52,14 @@ A collection of free, open-source Google Sheets templates designed for immediate
 - **How to install**:
   - **Claude Code / Antigravity / Codex**: Copy `skills/bank-statement-insights/` into `~/.claude/skills/`, `~/.gemini/config/skills/`, or `~/.codex/skills/`.
   - **Claude Desktop / Claude.ai**: Zip `skills/bank-statement-insights/` locally after reviewing the code and upload it under **Settings → Capabilities → Skills**.
+
+### 5. Gym Trainer (5-Tab Sheet + Companion AI Skill)
+- **Five-tab Google Sheets engine**: `Next` (today's auto-computed prescription), `Week` (switchable plans: 4-day Lower/Upper, Full Body 2/3-day, ULU, LUL, plus up to 3 weekly focus muscles or focus-only days), `Log` (one row per set), `Program` (Lyle McDonald–style exercises & setup cues), and `Volume` (weekly hard sets per muscle group vs. 6–20 / 12–20 targets).
+- **The Sheet does all the math**: Double progression (`UP` / `HOLD: +1 rep`), automatic break reductions (`-10%` after 14+ days, `-20%` after 28+ days), automatic 7th-week deloads (halved `Sets today`), and `[SWAP:]` / `[EXPRESS]` / `[DELOAD]` / `pain:` handling. Defaults to `lb` (easy to adapt to `kg` in `Program` and `Next!M11`).
+- **Auditable plain-text companion skill**: [`skills/gym-trainer/SKILL.md`](skills/gym-trainer/SKILL.md) is a single readable Markdown file with phone-friendly 1–4 line replies, idempotent set logging with read-back verification, offline TSV fallback, prompt-injection defense, and an immediate red-flag medical safety stop protocol.
+- **Hands-off setup**:
+  1. Copy `skills/gym-trainer/` into your skills folder (or add `SKILL.md` to your Claude Project Library) and connect Google Sheets.
+  2. Type `"Starting my workout"`—the skill automatically finds your private `Gym Trainer` sheet in Google Drive or offers to create your copy from the template on the spot (no manual ID editing required).
 
 ---
 
