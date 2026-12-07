@@ -1,4 +1,4 @@
-# Open Templates — Governance & Personal Finance Toolkit
+# Open Templates
 
 A collection of free, open-source Google Sheets templates designed for immediate 1-click use and community iteration. Every template works out of the box in Google Sheets (recommended for full formula compatibility) and also includes an `.xlsx` download fallback.
 
