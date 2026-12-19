@@ -1,6 +1,6 @@
 # Uncanny Toolkit
 
-A collection of free, open-source spreadsheet templates and auditable plain-text AI skills hosted 100% on GitHub. Every `.xlsx` template works natively in Microsoft Excel (365 / 2021+) and Google Sheets (upload to Drive → **Open with Google Sheets**), and the Gym Trainer skill builds your private 5-tab Google Sheet directly from its plain-text blueprint.
+A collection of free, open-source spreadsheet templates and auditable plain-text AI skills hosted 100% on GitHub. Every `.xlsx` template works natively in Microsoft Excel (365 / 2021+) and Google Sheets (upload to Drive → **Open with Google Sheets**), and the Gym Trainer skill builds your private 8-tab Google Sheet directly from its plain-text blueprint.
 
 ---
 
@@ -12,7 +12,7 @@ A collection of free, open-source spreadsheet templates and auditable plain-text
 | **Vendor Evaluation Scorecard - Security** | General SaaS & third-party security assessments across 7 domains (100-pt scale + 5 mandatory deal-breaker gates + evidence links) | [Download .xlsx](downloads/Vendor-Security-Evaluation-Scorecard.xlsx) *(Excel & Google Sheets)* |
 | **Debt Payoff Planner** | Personal debt payoff modeling comparing Avalanche, Snowball, and Shrinking Minimums over up to 50 years / 10 debts, with linked monthly budget and payoff chart | [Download .xlsx](downloads/Debt-Payoff-Planner.xlsx) *(Excel & Google Sheets)* |
 | **Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending and outputs monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | [Browse Source](skills/bank-statement-insights/) *(Plain-Text Agent Skill)* |
-| **Gym Trainer** *(5-Tab Workout Tracker + Companion AI Coach)* | 4-day Upper/Lower & Full Body Google Sheets tracker (`Next`, `Week`, `Log`, `Program`, `Volume`) + phone-friendly AI coach that auto-creates your private Sheet from a plain-text blueprint | [Browse Source](skills/gym-trainer/) *(Plain-Text Skill + Blueprint)* |
+| **Gym Trainer** *(8-Tab Workout Tracker + Companion AI Coach)* | 4-day Upper/Lower & Full Body Google Sheets tracker (`Next`, `Week`, `Log`, `Program`, `Volume`, `Exercises`, `Swaps`, `Session`) + phone-friendly AI coach that auto-creates your private Sheet from a plain-text blueprint | [Browse Source](skills/gym-trainer/) *(Plain-Text Skill + Blueprint)* |
 
 ---
 
@@ -52,13 +52,15 @@ A collection of free, open-source spreadsheet templates and auditable plain-text
   - **Claude Code / Antigravity / Codex**: Copy `skills/bank-statement-insights/` into `~/.claude/skills/`, `~/.gemini/config/skills/`, or `~/.codex/skills/`.
   - **Claude Desktop / Claude.ai**: Zip `skills/bank-statement-insights/` locally after reviewing the code and upload it under **Settings → Capabilities → Skills**.
 
-### 5. Gym Trainer (5-Tab Sheet + Companion AI Skill)
-- **Five-tab Google Sheets engine**: `Next` (today's auto-computed prescription), `Week` (switchable plans: 4-day Lower/Upper, Full Body 2/3-day, ULU, LUL, plus up to 3 weekly focus muscles or focus-only days), `Log` (one row per set), `Program` (exercises & setup cues), and `Volume` (weekly hard sets per muscle group vs. 6–20 / 12–20 targets).
-- **The Sheet does all the math**: Double progression (`UP` / `HOLD: +1 rep`), automatic break reductions (`-10%` after 14+ days, `-20%` after 28+ days), automatic 7th-week deloads (halved `Sets today`), and `[SWAP:]` / `[EXPRESS]` / `[DELOAD]` / `pain:` handling. Defaults to `lb` (easy to adapt to `kg` in `Program` and `Next!M11`).
+### 5. Gym Trainer (8-Tab Sheet + Companion AI Skill)
+- **Eight-tab Google Sheets engine**: `Next` (today's auto-computed prescription), `Week` (switchable plans: 4-day Lower/Upper, Full Body 2/3-day, ULU, LUL, plus up to 3 weekly focus muscles or focus-only days), `Log` (one row per set), `Program` (exercises & setup cues), `Volume` (weekly hard sets per muscle group vs. 6–20 / 12–20 targets), `Exercises` (63-lift catalog with substitutes and current targets), `Swaps` (substitute options and standing swaps), and `Session` (today's saved workout, so a new chat can resume it).
+- **The Sheet does all the math**: Double progression (`UP` / `HOLD: +1 rep`), automatic break reductions (`-10%` after 14+ days, `-20%` after 28+ days), automatic 7th-week deloads (halved `Sets today`), plus short-workout, warm-up and pain handling. Defaults to `lb`; for `kg`, set `Week!B40` to `kg` and `Week!B41` to `2.5`, and edit the weight jumps in `Program` and `Exercises`.
+- **Swaps count**: A swapped lift is logged under its own name and keeps its own history, target and weekly volume. You can also fix or void a set, reorder, skip or add lifts, and log a past workout.
 - **Auditable plain-text companion skill & blueprint**: [`skills/gym-trainer/SKILL.md`](skills/gym-trainer/SKILL.md) and [`skills/gym-trainer/template_blueprint.json`](skills/gym-trainer/template_blueprint.json) live directly in GitHub with phone-friendly 1–4 line replies, idempotent set logging with read-back verification, offline TSV fallback, prompt-injection defense, and an immediate red-flag medical safety stop protocol.
+- **Works best with a strong tool-calling model**: Weaker models made more logging mistakes in testing.
 - **Hands-off setup (zero external Drive links)**:
   1. Copy `skills/gym-trainer/` into your skills folder (or add `SKILL.md` + `template_blueprint.json` to your Claude Project Library) and connect Google Sheets.
-  2. Type `"Starting my workout"`—the skill checks your Drive for an existing 5-tab `Gym Trainer` sheet and, on first run, builds your private copy directly in your own Drive from `template_blueprint.json` (never creating duplicates on future workouts).
+  2. Type `"Starting my workout"`—the skill checks your Drive for an existing 8-tab `Gym Trainer` sheet and, on first run, builds your private copy directly in your own Drive from `template_blueprint.json` (never creating duplicates on future workouts). If you have the older 5 tab version, the skill offers to upgrade it after making a backup copy; your log stays as it is.
 
 ---
 
