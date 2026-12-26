@@ -10,6 +10,7 @@ Use this taxonomy when classifying unknown merchants or creating entries in `mer
 | `fixed` | Essential, predictable recurring obligations (housing, utilities, insurance, debt) | Yes | No |
 | `variable` | Essential spending that fluctuates monthly (groceries, fuel, healthcare) | Yes | No |
 | `discretionary` | Non-essential / lifestyle spending (dining, shopping, travel, entertainment) | Yes | No |
+| `review` | Set by the scripts only: unidentified deposits and unconfirmed transfers. Not valid in rules | No | No |
 | `transfer` | Internal account transfers, credit card bill payments, investment/savings moves | No | No |
 
 ---
@@ -106,6 +107,24 @@ Use this taxonomy when classifying unknown merchants or creating entries in `mer
 
 ## Accounting Edge Cases
 
-1. **Refunds & Returns**: A positive amount from a retail/merchant descriptor (e.g., `+45.00` from `AMAZON.COM`) is classified under that merchant's spending category (not `Income`) and marked as `type: "refund"`. It nets against that category's spend so net spending stays accurate.
-2. **Credit Card Payments**: When both checking and credit card statements are loaded together, the checking outflow (`-1,500.00 CHASE CARD AUTOPAY`) and the credit card credit (`+1,500.00 PAYMENT THANK YOU`) are both classified as `Transfers / Credit Card Payment` and excluded from Spending and Income.
-3. **Peer-to-Peer Apps (Venmo, Zelle, Cash App, PayPal)**: Default rules flag generic P2P rows as `Uncategorized` (or `Transfers / Peer-to-Peer Transfer` if clearly self-transfer) so the agent prompts the user to clarify whether a large Zelle/Venmo was rent, dinner split, or an internal transfer.
+1. **Refunds**: a positive amount from a known merchant nets against that merchant's category. On a card, an unknown credit from a merchant with purchases in the same account is also a refund.
+2. **Credit card payments**: both sides are `Transfers / Credit Card Payment` and excluded. If a payment has no matching card statement, the report says so, because that card's purchases are missing.
+3. **Zelle, Venmo, Cash App and wires**: never assumed to be your own transfer. Money out counts as spending under `Uncategorized / Peer-to-Peer or Wire`. Money in goes to `Needs Review`.
+4. **Transfers**: excluded only when both sides are present, or the wording names your own savings, checking or brokerage account. Anything else goes to `Needs Review / Unconfirmed Transfer`.
+5. **Unknown deposits**: never assumed to be income. They go to `Needs Review / Unidentified Deposit`.
+
+## Rule Matching
+
+`match_type` options:
+
+- `contains`: anywhere in the description. Keep patterns long enough to be unique.
+- `word`: whole words only. Best for short names such as `ALDI`. Default rules always work this way.
+- `exact` and `regex`: full match, or a case-insensitive regular expression.
+
+User rules always win over defaults, card payment detection and transfer detection.
+
+## Categories From the Export
+
+When an export has a Category column, recognized names are mapped to this taxonomy (`SOURCE_CATEGORIES` in `categorize.py`). Order of precedence: user rule, card payment, matched transfer, specific export category, default merchant rule, broad export category such as "Shopping".
+
+An export category is evidence, not proof. "Transfer" on a Zelle payment, or "Interest" on a savings deposit, does not decide the result: matched account movements and the bank's own wording do.

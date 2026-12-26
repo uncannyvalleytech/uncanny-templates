@@ -8,9 +8,13 @@ from __future__ import annotations
 
 import math
 import statistics
-from collections import defaultdict
-from datetime import date
+from collections import Counter, defaultdict
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
+
+from integrity import (
+    card_payment_coverage, check_control_totals, complete_months, coverage_notes, loan_notes, verification_summary,
+)
 
 SPEND_COST_TYPES = ("fixed", "variable", "discretionary")
 RECURRING_HINT_CATEGORIES = {
@@ -71,88 +75,200 @@ def _detect_cadence(gaps: List[int]) -> Optional[Tuple[str, float]]:
     return None
 
 
-def _detect_recurring(spend_txns: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], set]:
+def _disagreements(transactions: List[Dict[str, Any]], flag: str) -> Dict[str, Any]:
+    rows = sorted((t for t in transactions if t.get(flag)), key=lambda t: -abs(t["amount"]))
+    fields = ("date", "merchant", "amount", "source_category", "category", "subcategory", "why")
+    return {"count": len(rows), "total": round(sum(abs(t["amount"]) for t in rows), 2),
+            "examples": [{k: t[k] for k in fields} for t in rows[:10]]}
+
+
+def _set_aside_withheld(metrics: Dict[str, Any]) -> None:
+    """Move numbers that must not be reported out of the summary, so no reader picks them up."""
+    s = metrics["summary"]
+    linked = {
+        "net_cashflow": ["net_cashflow"],
+        "savings_rate": ["savings_rate_pct"],
+        "total_income": ["total_income", "avg_monthly_income"],
+        "net_spend": ["net_spend", "gross_spend", "avg_daily_spend", "avg_monthly_spend"],
+    }
+    monthly = {"net_cashflow": ["net_cashflow"], "savings_rate": ["savings_rate_pct"], "total_income": ["income"],
+               "net_spend": ["net_spend"]}
+    aside: Dict[str, Any] = {}
+    for name in s["withheld"]:
+        for key in linked[name]:
+            if s[key] is not None:
+                aside[key] = s[key]
+            s[key] = None
+        for month in metrics["monthly_trends"]:
+            for key in monthly[name]:
+                month[key] = None
+    if aside:
+        metrics["provisional_do_not_report"] = {"reason": s["savings_rate_note"], **aside}
+
+
+CADENCE_DAYS = {
+    "weekly": 7, "bi-weekly": 14, "monthly": 31, "bi-monthly": 61,
+    "quarterly": 92, "semi-annual": 183, "annual": 366,
+}
+
+
+def _card_coverage(transactions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    return card_payment_coverage(transactions)
+
+
+def _regular(dates: List[date]) -> Optional[Tuple[str, float]]:
+    """The cadence of a set of dates, only if every gap fits it."""
+    gaps = [(b - a).days for a, b in zip(dates, dates[1:])]
+    cadence = _detect_cadence(gaps) if gaps else None
+    if cadence is None:
+        return None
+    return cadence if all(_detect_cadence([g]) == cadence for g in gaps) else None
+
+
+def _is_bill(row: Dict[str, Any]) -> bool:
+    return row["category"] in RECURRING_HINT_CATEGORIES or row["subcategory"] in RECURRING_HINT_SUBCATEGORIES
+
+
+def _recurring_series(rows: List[Dict[str, Any]]) -> List[Tuple[List[Dict[str, Any]], Tuple[str, float]]]:
+    """Split one merchant's charges into the separate bills they contain.
+
+    First the merchant as a whole, then each repeated amount. One name can hide several
+    subscriptions, or a subscription beside ordinary purchases.
+    """
+    def evidence(group: List[Dict[str, Any]], same_amount: bool) -> Optional[Tuple[str, float]]:
+        dates = sorted({date.fromisoformat(r["date"]) for r in group})
+        bill = _is_bill(group[-1])
+        gaps = [(b - a).days for a, b in zip(dates, dates[1:])]
+        if len(dates) < (2 if bill else 3) or (len(dates) == 2 and gaps[0] < 24):
+            return None
+        amounts = [abs(r["amount"]) for r in group]
+        cv = statistics.pstdev(amounts) / statistics.mean(amounts)
+        if not same_amount and not bill:
+            if group[-1]["category"] in EVERYDAY_VARIABLE_CATEGORIES:
+                if cv > 0.02:
+                    return None
+            elif cv > 0.25 and max(amounts) / min(amounts) > 1.35:
+                return None
+        cadence = _regular(dates)
+        if cadence is None and bill and not same_amount and min(gaps) >= 45:
+            med = statistics.median(gaps)
+            cadence = ("irregular", round(30.4375 / med, 4))
+        return cadence
+
+    def span(group: List[Dict[str, Any]]) -> Tuple[str, str]:
+        return min(r["date"] for r in group), max(r["date"] for r in group)
+
+    def overlap(a: List[Dict[str, Any]], b: List[Dict[str, Any]]) -> bool:
+        return span(a)[0] <= span(b)[1] and span(b)[0] <= span(a)[1]
+
+    if not rows:
+        return []
+    rows = sorted(rows, key=lambda r: (r["date"], r["account"], -r["amount"]))
+
+    # Bills on two accounts at the same time are two bills. One that moved accounts is not.
+    by_account: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        by_account[r["account"]].append(r)
+    if len(by_account) > 1:
+        parts = [_recurring_series(group) for _, group in sorted(by_account.items())]
+        parts = [p for p in parts if p]
+        if len(parts) > 1 and any(overlap(x[0], y[0]) for n, a in enumerate(parts) for b in parts[n + 1:] for x in a for y in b):
+            return [item for part in parts for item in part]
+
+    by_amount: Dict[float, List[Dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        by_amount[r["amount"]].append(r)
+    found = [(group, evidence(group, same_amount=True)) for _, group in sorted(by_amount.items())]
+    fixed = [(group, cadence) for group, cadence in found if cadence]
+    if any(overlap(a[0], b[0]) for n, a in enumerate(fixed) for b in fixed[n + 1:]):
+        # Several subscriptions side by side. A leftover charge that keeps one's rhythm is its new price.
+        used = {id(r) for group, _ in fixed for r in group}
+        for r in (r for r in rows if id(r) not in used):
+            fits = [g for g, c in fixed if g[-1]["date"] < r["date"] and 1 / 1.35 <= r["amount"] / g[-1]["amount"] <= 1.35
+                    and _regular(sorted({date.fromisoformat(x["date"]) for x in g + [r]})) == c]
+            if fits:
+                min(fits, key=lambda g: abs(g[-1]["amount"] - r["amount"])).append(r)
+        return fixed
+
+    whole = evidence(rows, same_amount=False)
+    return [(rows, whole)] if whole else fixed
+
+
+RENEWAL_MONTHS = {"monthly": 1.0, "quarterly": 1.0 / 3.0, "annual": 1.0 / 12.0}
+
+
+def _possible_annual(spend_txns: List[Dict[str, Any]], recurring_ids: set) -> Dict[str, Any]:
+    """Larger one-off software and insurance charges. They may renew yearly, which only the user can say."""
+    rows = [t for t in spend_txns if t["amount"] <= -50 and t["tx_id"] not in recurring_ids and not t.get("renews")
+            and t["category"] in ("Subscriptions & Software", "Insurance")]
+    rows.sort(key=lambda t: t["amount"])
+    return {"count": len(rows), "total": round(sum(-t["amount"] for t in rows), 2),
+            "charges": [{k: t[k] for k in ("date", "merchant", "amount", "category", "subcategory")} for t in rows]}
+
+
+def _detect_recurring(
+    spend_txns: List[Dict[str, Any]], account_end: Dict[str, date]
+) -> Tuple[List[Dict[str, Any]], set]:
+    """Return (recurring charges, ids of the transactions that belong to them)."""
     by_merchant: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for tx in spend_txns:
-        if tx["amount"] < 0:
+        # Interest is a cost of the balance, not a bill, and issuers charge it on every card.
+        if tx["amount"] < 0 and tx.get("renews") != "one-time" and "INTEREST CHARGE" not in tx["description"].upper():
             by_merchant[tx["merchant"]].append(tx)
 
     recurring_list: List[Dict[str, Any]] = []
-    recurring_merchants = set()
-
-    for merchant, rows in by_merchant.items():
-        rows_sorted = sorted(rows, key=lambda r: r["date"])
-        dates = [date.fromisoformat(r["date"]) for r in rows_sorted]
-        unique_dates = sorted(set(dates))
-        if len(unique_dates) < 2:
-            continue
-
-        gaps = [(unique_dates[i] - unique_dates[i - 1]).days for i in range(1, len(unique_dates))]
-        if max(gaps) < 5:
-            continue
-
-        amounts = [abs(r["amount"]) for r in rows_sorted]
-        avg_amt = statistics.mean(amounts)
-        min_amt, max_amt = min(amounts), max(amounts)
-        ratio = max_amt / min_amt if min_amt > 0 else 999.0
-        cv = (statistics.pstdev(amounts) / avg_amt) if (len(amounts) > 1 and avg_amt > 0) else 0.0
-
-        cadence_info = _detect_cadence(gaps)
-        cat = rows_sorted[-1]["category"]
-        sub = rows_sorted[-1]["subcategory"]
-        is_hint_cat = (cat in RECURRING_HINT_CATEGORIES) or (sub in RECURRING_HINT_SUBCATEGORIES)
-
-        is_recurring = False
-        if cadence_info is not None and (ratio <= 1.35 or cv <= 0.25 or is_hint_cat):
-            is_recurring = True
-        elif is_hint_cat and len(unique_dates) >= 2 and min(gaps) >= 14:
-            med_gap = statistics.median(gaps)
-            if 18 <= med_gap <= 45:
-                cadence_info = ("monthly", 1.0)
-            else:
-                cadence_info = ("irregular", round(30.4375 / med_gap, 4))
-            is_recurring = True
-
-        if (
-            is_recurring
-            and cadence_info is not None
-            and not is_hint_cat
-            and cat in EVERYDAY_VARIABLE_CATEGORIES
-            and cadence_info[0] in ("weekly", "bi-weekly")
-            and max_amt != min_amt
-        ):
-            is_recurring = False
-
-        if not is_recurring or cadence_info is None:
-            continue
-
-        cadence_name, mult = cadence_info
-        first_amt = amounts[0]
-        last_amt = amounts[-1]
-        price_inc_pct = None
-        if first_amt > 0 and (last_amt - first_amt) >= 1.0 and ((last_amt - first_amt) / first_amt) > 0.05:
-            price_inc_pct = round(((last_amt - first_amt) / first_amt) * 100.0, 1)
-
-        monthly_est = round(last_amt * mult, 2)
-        annual_est = round(monthly_est * 12.0, 2)
-        recurring_merchants.add(merchant)
-        recurring_list.append({
-            "merchant": merchant,
-            "category": cat,
-            "subcategory": sub,
-            "cadence": cadence_name,
-            "count": len(rows_sorted),
-            "avg_amount": round(avg_amt, 2),
-            "first_amount": round(first_amt, 2),
-            "last_amount": round(last_amt, 2),
-            "monthly_estimate": monthly_est,
-            "annual_estimate": annual_est,
-            "last_date": rows_sorted[-1]["date"],
-            "price_increase_pct": price_inc_pct,
-        })
-
-    recurring_list.sort(key=lambda r: r["annual_estimate"], reverse=True)
-    return recurring_list, recurring_merchants
+    recurring_ids = set()
+    for merchant, all_rows in by_merchant.items():
+        # A renewal the user confirmed needs no pattern. Each amount is its own subscription.
+        told: Dict[Tuple[str, float], List[Dict[str, Any]]] = defaultdict(list)
+        for r in sorted(all_rows, key=lambda r: r["date"]):
+            if r.get("renews"):
+                told[(r["renews"], r["amount"])].append(r)
+        series = [(rows, (how, RENEWAL_MONTHS[how])) for (how, _), rows in told.items()]
+        series += _recurring_series([r for r in all_rows if not r.get("renews")])
+        labels = Counter(f"{abs(rows[-1]['amount']):,.2f}" for rows, _ in series)
+        for rows, (cadence_name, mult) in series:
+            per_day: Dict[str, float] = defaultdict(float)
+            for r in rows:
+                per_day[r["date"]] += abs(r["amount"])
+            amounts = [round(v, 2) for _, v in sorted(per_day.items())]
+            avg_amt, first_amt, last_amt = statistics.mean(amounts), amounts[0], amounts[-1]
+            cat, sub = rows[-1]["category"], rows[-1]["subcategory"]
+            # Usage bills move every month, so the average predicts a year better than the last one.
+            varies = cat == "Utilities" and statistics.pstdev(amounts) / avg_amt > 0.05
+            change_pct = None
+            if last_amt - first_amt >= 1.0 and (last_amt - first_amt) / first_amt > 0.05:
+                change_pct = round(((last_amt - first_amt) / first_amt) * 100.0, 1)
+            monthly_est = round((avg_amt if varies else last_amt) * mult, 2)
+            dates = sorted({date.fromisoformat(r["date"]) for r in rows})
+            expected = CADENCE_DAYS.get(cadence_name) or statistics.median((b - a).days for a, b in zip(dates, dates[1:]))
+            grace = timedelta(days=round(expected * 1.5))
+            name = merchant
+            if len(series) > 1:
+                amount_label = f"{abs(rows[-1]['amount']):,.2f}"
+                name = f"{merchant} ({amount_label}{', ' + rows[-1]['account'] if labels[amount_label] > 1 else ''})"
+            recurring_ids.update(r["tx_id"] for r in rows)
+            recurring_list.append({
+                "merchant": name,
+                "category": cat,
+                "subcategory": sub,
+                "cadence": cadence_name,
+                "active": dates[-1] + grace >= account_end[rows[-1]["account"]],
+                "count": len(rows),
+                "varies": varies,
+                "avg_amount": round(avg_amt, 2),
+                "first_amount": round(first_amt, 2),
+                "last_amount": round(last_amt, 2),
+                "monthly_estimate": monthly_est,
+                "annual_estimate": round((avg_amt if varies else last_amt) * mult * 12.0, 2),
+                "last_date": rows[-1]["date"],
+                # A higher usage bill does not show a higher rate, so it is kept apart.
+                "price_increase_pct": None if varies else change_pct,
+                "latest_bill_change_pct": change_pct if varies else None,
+                "confirmed": bool(rows[-1].get("renews")),
+            })
+    recurring_list.sort(key=lambda r: (r["active"], r["annual_estimate"]), reverse=True)
+    return recurring_list, recurring_ids
 
 
 def _detect_anomalies(
@@ -160,6 +276,7 @@ def _detect_anomalies(
     avg_monthly_spend: float,
     monthly_cat_spend: Dict[str, Dict[str, float]],
     sorted_months: List[str],
+    complete: set,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, str]]:
     by_cat: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for tx in spend_txns:
@@ -219,7 +336,7 @@ def _detect_anomalies(
     category_spikes: List[Dict[str, Any]] = []
     if len(sorted_months) >= 2:
         latest = sorted_months[-1]
-        priors = sorted_months[:-1]
+        priors = [m for m in sorted_months[:-1] if m in complete]
         for cat, m_map in monthly_cat_spend.items():
             latest_val = m_map.get(latest, 0.0)
             prior_vals = [m_map.get(pm, 0.0) for pm in priors]
@@ -401,6 +518,7 @@ def analyze_transactions(
     transactions: List[Dict[str, Any]],
     parse_info: Dict[str, Any],
     currency: str = "USD",
+    debt_planner: bool = False,
 ) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
     """Compute full metrics dict and stamp `is_recurring` / `is_anomaly` onto transactions."""
     if not transactions:
@@ -413,9 +531,17 @@ def analyze_transactions(
     eff_months = _compute_effective_months(start_dt, end_dt, sorted_months)
     months_count: Any = int(eff_months) if float(eff_months).is_integer() else eff_months
 
+    account_end: Dict[str, date] = {}
+    for t in transactions:
+        d = date.fromisoformat(t["date"])
+        account_end[t["account"]] = max(d, account_end.get(t["account"], d))
+
     income_txns = [t for t in transactions if t["cost_type"] == "income"]
     spend_txns = [t for t in transactions if t["cost_type"] in SPEND_COST_TYPES]
     transfer_txns = [t for t in transactions if t["cost_type"] == "transfer"]
+    review_txns = [t for t in transactions if t["cost_type"] == "review"]
+    review_in = round(sum(t["amount"] for t in review_txns if t["amount"] > 0), 2)
+    review_out = round(sum(-t["amount"] for t in review_txns if t["amount"] < 0), 2)
 
     total_income = round(sum(t["amount"] for t in income_txns), 2)
     gross_spend = round(sum(abs(t["amount"]) for t in spend_txns if t["amount"] < 0), 2)
@@ -423,6 +549,71 @@ def analyze_transactions(
     net_spend = round(gross_spend - refunds_total, 2)
     net_cashflow = round(total_income - net_spend, 2)
     savings_rate = round((net_cashflow / total_income) * 100.0, 1) if total_income > 0 else None
+
+    # A savings rate that leaves out a card's purchases is worse than none.
+    coverage = _card_coverage(transactions)
+    notes: List[str] = list(parse_info.get("warnings", [])) + coverage_notes(transactions) + loan_notes(transactions)
+    proof = verification_summary(
+        transactions, parse_info.get("files_processed", []), parse_info.get("conflicting_statements", 0))
+    contradicted = bool(proof["files_mismatched"] or proof["conflicting_statements"])
+    savings_status, savings_note = "ok", ""
+    if total_income <= 0:
+        savings_status, savings_note = "unavailable", "No income in these statements."
+    elif coverage["missing_card"]["total"] + coverage["unexplained"]["total"] > 0.05 * total_income:
+        savings_status, savings_rate = "withheld", None
+        savings_note = (
+            "Withheld: a card's purchases are probably missing." if coverage["missing_card"]["count"]
+            else "Withheld: some card payments could not be matched.")
+    elif contradicted:
+        savings_status, savings_note = "provisional", "Provisional: balances do not match."
+    elif review_in + review_out > 0.05 * total_income:
+        savings_status, savings_note = "provisional", "Provisional: some money movements need review."
+    if coverage["missing_card"]["count"]:
+        g = coverage["missing_card"]
+        notes.append(
+            f"{g['count']} card payment(s) totaling {g['total']:,.2f} went to {' and '.join(coverage['missing_issuers'])}, "
+            "which is not in these files. Purchases on that card are probably missing from Spending."
+        )
+    if coverage["unexplained"]["count"]:
+        g = coverage["unexplained"]
+        notes.append(
+            f"{g['count']} card payment(s) totaling {g['total']:,.2f} could not be matched to a card. The card may be missing, "
+            "or the payment may have been returned or posted late."
+        )
+    if coverage["timing"]["count"]:
+        g = coverage["timing"]
+        notes.append(
+            f"{g['count']} card payment(s) totaling {g['total']:,.2f} fall at the start or end of the data, "
+            "so the card's side may be in another period."
+        )
+    if review_txns:
+        notes.append(
+            f"{len(review_txns)} transaction(s) are in Needs Review ({review_in:,.2f} in, {review_out:,.2f} out). "
+            "They are in neither Income nor Spending."
+        )
+    # Headline numbers that would mislead are named here, and the report leaves them out.
+    withheld: List[str] = []
+    if savings_status == "withheld":
+        withheld += ["net_cashflow", "savings_rate"]
+    if review_in > 0.25 * (total_income + review_in):
+        withheld += ["total_income", "net_cashflow", "savings_rate"]
+        savings_rate = None
+        savings_status, savings_note = "withheld", "Withheld: too much money in is unidentified."
+    if review_out > 0.25 * (net_spend + review_out):
+        withheld += ["net_spend", "net_cashflow", "savings_rate"]
+        savings_rate = None
+        savings_status, savings_note = "withheld", "Withheld: too much money out is unidentified."
+    withheld = sorted(set(withheld))
+
+    people = [t for t in spend_txns if t["subcategory"] == "Peer-to-Peer or Wire" and t["amount"] < 0]
+    if people:
+        notes.append(
+            f"{len(people)} payment(s) to people by Zelle, Venmo or wire, {sum(-t['amount'] for t in people):,.2f} in total, "
+            "are counted as uncategorized spending. Confirm what they were for."
+        )
+    skipped = sum(f.get("rows_skipped", 0) for f in parse_info.get("files_processed", []))
+    if skipped:
+        notes.append(f"{skipped} row(s) could not be read. See import_exceptions.json.")
 
     avg_daily_spend = round(net_spend / max(days, 1), 2)
     avg_monthly_spend = round(net_spend / eff_months, 2)
@@ -454,7 +645,7 @@ def analyze_transactions(
         inc_m = round(monthly_inc[mo], 2)
         sp_m = round(monthly_spend[mo], 2)
         net_m = round(inc_m - sp_m, 2)
-        sr_m = round((net_m / inc_m) * 100.0, 1) if inc_m > 0 else None
+        sr_m = round((net_m / inc_m) * 100.0, 1) if inc_m > 0 and savings_status != "withheld" else None
         monthly_trends.append({
             "month": mo,
             "income": inc_m,
@@ -491,8 +682,10 @@ def analyze_transactions(
             sub["count"] += 1
 
     categories: List[Dict[str, Any]] = []
-    latest_mo = sorted_months[-1] if len(sorted_months) >= 2 else None
-    prev_mo = sorted_months[-2] if len(sorted_months) >= 2 else None
+    # A partial month always looks like a drop, so only full months are compared.
+    complete = complete_months(transactions)
+    full = [m for m in sorted_months if m in complete]
+    prev_mo, latest_mo = full[-2:] if len(full) >= 2 else (None, None)
 
     for cat, d in cat_agg.items():
         ns = round(d["net_spend"], 2)
@@ -532,19 +725,20 @@ def analyze_transactions(
     categories.sort(key=lambda c: c["net_spend"], reverse=True)
 
     # Recurring & anomalies
-    recurring_charges, recurring_merchants = _detect_recurring(spend_txns)
-    recurring_monthly_total = round(sum(r["monthly_estimate"] for r in recurring_charges), 2)
-    recurring_annual_total = round(sum(r["annual_estimate"] for r in recurring_charges), 2)
+    recurring_charges, recurring_ids = _detect_recurring(spend_txns, account_end)
+    active_charges = [r for r in recurring_charges if r["active"]]
+    recurring_monthly_total = round(sum(r["monthly_estimate"] for r in active_charges), 2)
+    recurring_annual_total = round(sum(r["annual_estimate"] for r in active_charges), 2)
 
     tx_anomalies, cat_spikes, anomaly_reasons = _detect_anomalies(
-        spend_txns, avg_monthly_spend, monthly_cat_spend, sorted_months
+        spend_txns, avg_monthly_spend, monthly_cat_spend, sorted_months, complete
     )
 
     # Stamp flags onto transactions
     flagged_txns: List[Dict[str, Any]] = []
     for t in transactions:
         copy = dict(t)
-        copy["is_recurring"] = (t["merchant"] in recurring_merchants) and (t["cost_type"] in SPEND_COST_TYPES) and (t["amount"] < 0)
+        copy["is_recurring"] = t["tx_id"] in recurring_ids
         copy["is_anomaly"] = t["tx_id"] in anomaly_reasons
         copy["anomaly_reason"] = anomaly_reasons.get(t["tx_id"], "")
         flagged_txns.append(copy)
@@ -559,7 +753,9 @@ def analyze_transactions(
     for t in spend_txns:
         ms = merch_spend[t["merchant"]]
         ms["merchant"] = t["merchant"]
-        ms["category"] = t["category"]
+        by_cat = ms.setdefault("by_category", defaultdict(float))
+        by_cat[t["category"]] += abs(t["amount"])
+        ms["category"] = max(by_cat, key=by_cat.get)
         ms["net_spend"] += -t["amount"]
         if t["amount"] < 0:
             ms["count"] += 1
@@ -591,8 +787,6 @@ def analyze_transactions(
     uncat_spend = round(sum(-t["amount"] for t in uncat_txns), 2)
     uncat_pct = round((max(uncat_spend, 0.0) / net_spend) * 100.0, 1) if net_spend > 0 else 0.0
 
-    debt_planner = _build_debt_planner_mapping(transactions, eff_months)
-
     metrics = {
         "currency": currency,
         "period": {
@@ -610,6 +804,9 @@ def analyze_transactions(
             "net_spend": net_spend,
             "net_cashflow": net_cashflow,
             "savings_rate_pct": savings_rate,
+            "withheld": withheld,
+            "savings_rate_status": savings_status,
+            "savings_rate_note": savings_note,
             "avg_daily_spend": avg_daily_spend,
             "avg_monthly_spend": avg_monthly_spend,
             "avg_monthly_income": avg_monthly_income,
@@ -618,7 +815,8 @@ def analyze_transactions(
         "categories": categories,
         "monthly_trends": monthly_trends,
         "recurring_summary": {
-            "count": len(recurring_charges),
+            "count": len(active_charges),
+            "possibly_ended_count": len(recurring_charges) - len(active_charges),
             "monthly_total": recurring_monthly_total,
             "annual_total": recurring_annual_total,
         },
@@ -638,6 +836,7 @@ def analyze_transactions(
         },
         "data_quality": {
             "accounts": sorted({t["account"] for t in transactions}),
+            "rows_skipped": sum(f.get("rows_skipped", 0) for f in parse_info.get("files_processed", [])),
             "total_rows_raw": parse_info.get("total_rows_raw", len(transactions)),
             "total_rows_kept": len(transactions),
             "duplicates_removed": parse_info.get("duplicates_removed", 0),
@@ -647,6 +846,25 @@ def analyze_transactions(
             "uncategorized_spend": uncat_spend,
             "uncategorized_spend_pct": uncat_pct,
         },
-        "debt_payoff_planner": debt_planner,
+        "reconciliation": proof,
+        "review_notes": notes,
+        "possible_annual": _possible_annual(spend_txns, recurring_ids),
+        "month_comparison": {"from": prev_mo, "to": latest_mo},
+        "flow_differs_from_export": _disagreements(transactions, "flow_differs_from_export"),
+        "category_differs_from_export": _disagreements(transactions, "category_differs_from_export"),
+        "needs_review": {"count": len(review_txns), "money_in": review_in, "money_out": review_out},
+        "card_coverage": coverage,
     }
+    check_control_totals(transactions, metrics)
+    _set_aside_withheld(metrics)
+    for month in metrics["monthly_trends"]:
+        month["partial"] = month["month"] not in complete
+    if debt_planner:
+        planner = _build_debt_planner_mapping(transactions, eff_months)
+        if "net_cashflow" in withheld:
+            planner["left_for_debt_B26"] = None
+            planner["warnings"].append(
+                "Left for debt is withheld because some income or spending is missing. Do not enter these costs as final."
+            )
+        metrics["debt_payoff_planner"] = planner
     return metrics, flagged_txns
