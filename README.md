@@ -11,7 +11,7 @@ A collection of free, open-source spreadsheet templates and auditable plain-text
 | **Vendor Evaluation Scorecard - AI** | Vetting AI tools across Security & Trust, Model Transparency, Data Privacy, Regulatory Compliance, and Operational Lifecycle (10-pt scale + 17 mandatory gates) | [Download .xlsx](downloads/AI-Vendor-Evaluation-Scorecard.xlsx) *(Excel & Google Sheets)* |
 | **Vendor Evaluation Scorecard - Security** | General SaaS & third-party security assessments across 7 domains (100-pt scale + 5 mandatory deal-breaker gates + evidence links) | [Download .xlsx](downloads/Vendor-Security-Evaluation-Scorecard.xlsx) *(Excel & Google Sheets)* |
 | **Debt Payoff Planner** | Personal debt payoff modeling comparing Avalanche, Snowball, and Shrinking Minimums over up to 50 years / 10 debts, with linked monthly budget and payoff chart | [Download .xlsx](downloads/Debt-Payoff-Planner.xlsx) *(Excel & Google Sheets)* |
-| **Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending and outputs monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | [Browse Source](skills/bank-statement-insights/) *(Plain-Text Agent Skill)* |
+| **Bank Statement Insights** *(Companion AI Skill for Debt Payoff Planner)* | Local CSV/PDF bank & credit card analyzer that categorizes spending checks totals against statement balances, and can output monthly numbers mapped directly to the Debt Payoff Planner `Budget` (`B5:B26`) & `Plan` tabs | [Browse Source](skills/bank-statement-insights/) *(Plain-Text Agent Skill)* |
 | **Gym Trainer** *(5-Tab Workout Tracker + Companion AI Coach)* | 4-day Upper/Lower & Full Body Google Sheets tracker (`Next`, `Week`, `Log`, `Program`, `Volume`) + phone-friendly AI coach that auto-creates your private Sheet from a plain-text blueprint | [Browse Source](skills/gym-trainer/) *(Plain-Text Skill + Blueprint)* |
 
 ---
@@ -43,11 +43,15 @@ A collection of free, open-source spreadsheet templates and auditable plain-text
 
 ### 4. Companion Agent Skill: Bank Statement Insights
 - **Built to pair with the Debt Payoff Planner**: Plain-text Python 3.9+ stdlib scripts and an offline HTML dashboard template stored directly in [`skills/bank-statement-insights/`](skills/bank-statement-insights/)—no opaque binaries or pre-packaged `.zip` downloads.
-- **Direct `Budget` & `Plan` mapping**: Section 9 of `report.md` (and `metrics.json`) normalizes mid-month billing cycles and maps monthly income (`B5`–`B8`) and living costs (`B11`–`B24`) cell-for-cell to `Debt-Payoff-Planner.xlsx`, excluding `Debt & Loans` from living costs so they aren't double-counted on the `Plan` tab.
+- **Direct `Budget` & `Plan` mapping**: Ask for the Debt Payoff Planner numbers (or run with `--debt-planner`) and Section 9 of `report.md` (and `metrics.json`) normalizes mid-month billing cycles and maps monthly income (`B5`–`B8`) and living costs (`B11`–`B24`) cell-for-cell to `Debt-Payoff-Planner.xlsx`, excluding `Debt & Loans` from living costs so they aren't double-counted on the `Plan` tab.
+- **Tells you when not to trust a number**: Follows each account's running balance row by row, marks which transactions the statement proves, and withholds cashflow and savings rate when a card's purchases are probably missing.
+- **Works with budgeting-app exports**: Reads one CSV holding many bank, card, and loan accounts (such as a Monarch export), pairs transfers and card payments across accounts, and catches duplicates between overlapping files.
+- **Learns your corrections**: The dashboard's **Confirm or correct** section turns your answers into rules saved in `merchant_rules.json` for future months.
 - **Audit before you run (zero network calls)**: Every script and asset is readable in full right here in GitHub, masks account/card numbers and SSNs automatically, and makes zero network requests. You can verify before running on real statements (or test on redacted/sample CSVs first):
   ```bash
   grep -rnE 'import (urllib|requests|http|socket)|fetch\(|XMLHttpRequest|https?://' skills/bank-statement-insights/scripts skills/bank-statement-insights/assets
   ```
+- **Run the tests**: `python3 -m unittest discover -s skills/bank-statement-insights/tests` (all test data is invented).
 - **How to install**:
   - **Claude Code / Antigravity / Codex**: Copy `skills/bank-statement-insights/` into `~/.claude/skills/`, `~/.gemini/config/skills/`, or `~/.codex/skills/`.
   - **Claude Desktop / Claude.ai**: Zip `skills/bank-statement-insights/` locally after reviewing the code and upload it under **Settings → Capabilities → Skills**.
